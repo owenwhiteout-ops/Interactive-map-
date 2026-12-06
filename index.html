@@ -1,0 +1,351 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Global Biodiversity Research Observatory</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #20352d;
+      background: #f5f7f2;
+    }
+
+    header {
+      padding: 24px;
+      background: #183f35;
+      color: white;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+    }
+
+    header p {
+      margin: 0;
+      color: #dce9df;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+      gap: 20px;
+    }
+
+    .map-box, .info-box {
+      background: white;
+      border: 1px solid #dce3d9;
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    #map {
+      width: 100%;
+      min-height: 300px;
+    }
+
+    .country {
+      fill: #d9e7d6;
+      stroke: #ffffff;
+      stroke-width: 0.6px;
+      cursor: pointer;
+      transition: fill 0.15s;
+    }
+
+    .country:hover, .country:focus {
+      fill: #81b99a;
+      outline: none;
+    }
+
+    .country.selected {
+      fill: #347a59;
+    }
+
+    .hint {
+      color: #5d6b61;
+      font-size: 14px;
+    }
+
+    .tag {
+      display: inline-block;
+      background: #e5f1e7;
+      padding: 5px 9px;
+      border-radius: 15px;
+      font-size: 13px;
+    }
+
+    a {
+      color: #216b4b;
+    }
+
+    @media (max-width: 700px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1>Global Biodiversity Research Observatory</h1>
+    <p>Exploring biodiversity documentation around the world.</p>
+  </header>
+
+  <main>
+    <div class="layout">
+      <section class="map-box">
+        <h2>Explore the world</h2>
+        <p class="hint">
+          Select a country to explore its research profile.
+        </p>
+        <div id="map">Loading world map...</div>
+      </section>
+
+      <aside class="info-box" aria-live="polite">
+        <span class="tag">Research explorer</span>
+        <h2 id="country-name">Choose a country</h2>
+        <p id="country-description">
+          Click a country on the map to view its research profile.
+        </p>
+        <div id="country-details"></div>
+        <p class="hint" id="data-note">
+          Country profiles will be expanded as research is collected.
+        </p>
+      </aside>
+    </div>
+
+    <p class="hint">
+      Geographic boundaries: Natural Earth data via World Atlas.
+      Country descriptions are preliminary research notes, not verified
+      biodiversity statistics.
+    </p>
+  </main>
+
+  <script type="module">
+    import * as d3 from
+      "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
+
+    import * as topojson from
+      "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm";
+
+    import world from
+      "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json/+esm";
+
+    const profiles = {
+      "Canada": {
+        description:
+          "Research case study: a high-income country with extensive biodiversity monitoring.",
+        focus: "Baseline for comparing research capacity.",
+        source: "https://www.gbif.org/country/CA/summary"
+      },
+      "Haiti": {
+        description:
+          "Research case study: Caribbean ecosystems and biodiversity conservation.",
+        focus: "Investigate biodiversity documentation and data gaps.",
+        source: "https://www.gbif.org/country/HT/summary"
+      },
+      "Mauritius": {
+        description:
+          "Research case study: island ecosystems and endemic species.",
+        focus: "Investigate island biodiversity and conservation.",
+        source: "https://www.gbif.org/country/MU/summary"
+      },
+      "Madagascar": {
+        description:
+          "Research case study: distinctive ecosystems and endemic biodiversity.",
+        focus: "Compare documented biodiversity with research activity.",
+        source: "https://www.gbif.org/country/MG/summary"
+      },
+      "New Zealand": {
+        description:
+          "Research case study: endemic species and biodiversity conservation.",
+        focus: "Compare biodiversity monitoring and research coverage.",
+        source: "https://www.gbif.org/country/NZ/summary"
+      },
+      "Brazil": {
+        description:
+          "Research case study: tropical ecosystems and biodiversity.",
+        focus: "Examine geographic differences in biodiversity records.",
+        source: "https://www.gbif.org/country/BR/summary"
+      },
+      "Indonesia": {
+        description:
+          "Research case study: an archipelago with diverse tropical ecosystems.",
+        focus: "Investigate biodiversity documentation across islands.",
+        source: "https://www.gbif.org/country/ID/summary"
+      },
+      "South Africa": {
+        description:
+          "Research case study: diverse ecosystems and conservation research.",
+        focus: "Compare research coverage across ecosystems.",
+        source: "https://www.gbif.org/country/ZA/summary"
+      },
+      "Costa Rica": {
+        description:
+          "Research case study: tropical biodiversity and conservation.",
+        focus: "Explore relationships between conservation and research.",
+        source: "https://www.gbif.org/country/CR/summary"
+      },
+      "Australia": {
+        description:
+          "Research case study: distinctive ecosystems and endemic species.",
+        focus: "Compare biodiversity documentation and monitoring.",
+        source: "https://www.gbif.org/country/AU/summary"
+      }
+    };
+
+    const container = document.getElementById("map");
+    const width = 900;
+    const height = 500;
+
+    const svg = d3.select(container)
+      .append("svg")
+      .attr("viewBox", `0 0 ${width} ${height}`)
+      .attr("role", "img")
+      .attr("aria-label", "Interactive map of the world");
+
+    const projection = d3.geoNaturalEarth1()
+      .fitExtent(
+        [[10, 10], [width - 10, height - 10]],
+        topojson.feature(world, world.objects.countries)
+      );
+
+    const path = d3.geoPath(projection);
+
+    const countries = topojson.feature(
+      world,
+      world.objects.countries
+    ).features;
+
+    // Country names are supplied separately because geographic
+    // datasets may identify countries by numeric codes.
+    const namesUrl =
+      "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json";
+
+    const response = await fetch(namesUrl);
+    const rawWorld = await response.json();
+
+    // Use a public country-name mapping from the same data release.
+    const namesResponse = await fetch(
+      "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"
+    );
+
+    // Load names from a companion package.
+    const nameModule = await import(
+      "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json/+esm"
+    );
+
+    // The world-atlas geography uses ISO numeric country identifiers.
+    // Match these to names using the countries list below.
+    const nameData = await fetch(
+      "https://cdn.jsdelivr.net/npm/world-countries@5.1.0/countries.json"
+    ).then(r => {
+      if (!r.ok) throw new Error("Could not load country names.");
+      return r.json();
+    });
+
+    const namesById = new Map();
+
+    nameData.forEach(country => {
+      if (country.ccn3 && country.name?.common) {
+        namesById.set(
+          String(Number(country.ccn3)),
+          country.name.common
+        );
+      }
+    });
+
+    // Map numeric codes to the names used in our research profiles.
+    namesById.set("124", "Canada");
+    namesById.set("332", "Haiti");
+    namesById.set("480", "Mauritius");
+    namesById.set("450", "Madagascar");
+    namesById.set("554", "New Zealand");
+    namesById.set("76", "Brazil");
+    namesById.set("360", "Indonesia");
+    namesById.set("710", "South Africa");
+    namesById.set("188", "Costa Rica");
+    namesById.set("36", "Australia");
+
+    let selectedCountry = null;
+
+    function showCountry(name) {
+      const profile = profiles[name];
+
+      document.getElementById("country-name").textContent = name;
+
+      document.getElementById("country-description").textContent =
+        profile
+          ? profile.description
+          : "No research profile has been added for this country yet.";
+
+      const details = document.getElementById("country-details");
+      details.replaceChildren();
+
+      if (profile) {
+        const focus = document.createElement("p");
+        focus.textContent = "Research focus: " + profile.focus;
+
+        const link = document.createElement("a");
+        link.href = profile.source;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Explore this country's GBIF data";
+
+        details.append(focus, link);
+      }
+
+      document.getElementById("data-note").textContent =
+        profile
+          ? "This is a preliminary research profile. Add verified statistics after collecting and checking your data."
+          : "This country is not yet one of the project's selected case studies.";
+    }
+
+    svg.append("g")
+      .selectAll("path")
+      .data(countries)
+      .join("path")
+      .attr("class", "country")
+      .attr("d", path)
+      .attr("tabindex", 0)
+      .attr("role", "button")
+      .attr("aria-label", d => {
+        const name = namesById.get(String(Number(d.id)));
+        return name || "Country";
+      })
+      .on("click", (event, d) => selectCountry(d))
+      .on("keydown", (event, d) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          selectCountry(d);
+        }
+      });
+
+    function selectCountry(feature) {
+      const name = namesById.get(String(Number(feature.id)));
+
+      if (!name) return;
+
+      selectedCountry = name;
+
+      svg.selectAll(".country")
+        .classed("selected", d =>
+          namesById.get(String(Number(d.id))) === selectedCountry
+        );
+
+      showCountry(name);
+    }
+  </script>
+</body>
+</html>
+```
