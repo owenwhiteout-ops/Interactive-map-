@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,21 +7,41 @@
   <title>Global Biodiversity Research Observatory</title>
 
   <style>
+    :root {
+      color-scheme: light;
+      --green-dark: #183f35;
+      --green: #347a59;
+      --green-light: #d9e7d6;
+      --page: #f5f7f2;
+      --border: #dce3d9;
+      --text: #20352d;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
       margin: 0;
       font-family: Arial, sans-serif;
-      color: #20352d;
-      background: #f5f7f2;
+      color: var(--text);
+      background: var(--page);
     }
 
     header {
       padding: 24px;
-      background: #183f35;
+      background: var(--green-dark);
       color: white;
     }
 
-    header h1 { margin: 0 0 8px; }
-    header p { margin: 0; color: #dce9df; }
+    header h1 {
+      margin: 0 0 8px;
+    }
+
+    header p {
+      margin: 0;
+      color: #dce9df;
+    }
 
     main {
       max-width: 1200px;
@@ -35,10 +56,11 @@
       align-items: start;
     }
 
-    .map-box, .info-box {
+    .map-box,
+    .info-box {
       min-width: 0;
       background: white;
-      border: 1px solid #dce3d9;
+      border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px;
     }
@@ -46,13 +68,13 @@
     .search-row {
       display: flex;
       gap: 8px;
-      margin: 12px 0;
       flex-wrap: wrap;
+      margin: 12px 0;
     }
 
     #countrySearch {
-      flex: 1;
-      min-width: 150px;
+      flex: 1 1 180px;
+      min-width: 0;
       padding: 10px;
       border: 1px solid #aab8aa;
       border-radius: 6px;
@@ -61,31 +83,48 @@
 
     button {
       padding: 10px 14px;
-      border: none;
+      border: 0;
       border-radius: 6px;
-      background: #183f35;
+      background: var(--green-dark);
       color: white;
+      font-size: 15px;
       cursor: pointer;
     }
 
-    button:hover { background: #347a59; }
+    button:hover,
+    button:focus {
+      background: var(--green);
+    }
 
-    #map { width: 100%; min-height: 300px; }
-    #map svg { width: 100%; height: auto; display: block; }
+    #map {
+      width: 100%;
+      min-height: 300px;
+      overflow: hidden;
+    }
+
+    #map svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
 
     .country {
-      fill: #d9e7d6;
+      fill: var(--green-light);
       stroke: white;
       stroke-width: 0.6px;
       cursor: pointer;
+      transition: fill 0.15s;
     }
 
-    .country:hover, .country:focus {
+    .country:hover,
+    .country:focus {
       fill: #81b99a;
       outline: none;
     }
 
-    .country.selected { fill: #347a59; }
+    .country.selected {
+      fill: var(--green);
+    }
 
     .hint {
       color: #5d6b61;
@@ -101,11 +140,22 @@
       font-size: 13px;
     }
 
-    .error { color: #a32626; }
-    a { color: #216b4b; }
+    a {
+      color: #216b4b;
+    }
 
     @media (max-width: 700px) {
-      .layout { grid-template-columns: 1fr; }
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      header {
+        padding: 18px;
+      }
+
+      main {
+        padding: 12px;
+      }
     }
   </style>
 </head>
@@ -118,13 +168,12 @@
 
   <main>
     <div class="layout">
-
       <section class="map-box">
         <h2>Explore the world</h2>
 
         <p class="hint">
-          Select a country on the map or search for it by name.
-          Search can help locate small island countries such as Mauritius.
+          Select a country on the map or search by name.
+          Small island countries such as Mauritius can also be searched.
         </p>
 
         <div class="search-row">
@@ -132,7 +181,7 @@
             id="countrySearch"
             list="countryList"
             type="search"
-            placeholder="Search for a country..."
+            placeholder="Search for a country (e.g. Mauritius)"
             aria-label="Search for a country"
           >
 
@@ -143,9 +192,12 @@
           </button>
         </div>
 
-        <p id="searchMessage" class="hint" aria-live="polite">
-          Loading world map...
-        </p>
+        <p
+          id="searchMessage"
+          class="hint"
+          role="status"
+          aria-live="polite"
+        >Loading map data...</p>
 
         <div id="map">Loading world map...</div>
       </section>
@@ -156,7 +208,7 @@
         <h2 id="country-name">Choose a country</h2>
 
         <p id="country-description">
-          Click a country or search for one to view its research profile.
+          Click a country on the map or search for one to view its research profile.
         </p>
 
         <div id="country-details"></div>
@@ -165,156 +217,108 @@
           Country profiles will be expanded as research is collected.
         </p>
       </aside>
-
     </div>
 
     <p class="hint">
-      Geographic boundaries are provided by World Atlas.
-      Country descriptions are preliminary research notes,
-      not verified biodiversity statistics.
+      Geographic boundaries: Natural Earth data distributed through World Atlas.
+      Country descriptions are preliminary research notes, not verified biodiversity statistics.
     </p>
   </main>
 
   <script type="module">
-    import * as d3 from
-      "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
+    import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
+    import * as topojson from "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm";
 
-    import * as topojson from
-      "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/+esm";
-
-    // --------------------------------------------------
-    // COUNTRY RESEARCH PROFILES
-    // --------------------------------------------------
-
+    // Research profiles for selected countries.
     const profiles = {
       "Canada": {
-        description:
-          "A high-income country with extensive biodiversity monitoring.",
-        focus:
-          "Baseline for comparing research capacity.",
-        source:
-          "https://www.gbif.org/country/CA/summary"
+        description: "Research case study: a high-income country with extensive biodiversity monitoring.",
+        focus: "Baseline for comparing research capacity.",
+        source: "https://www.gbif.org/country/CA/summary"
       },
 
       "Haiti": {
-        description:
-          "Caribbean ecosystems and biodiversity conservation.",
-        focus:
-          "Investigate biodiversity documentation and data gaps.",
-        source:
-          "https://www.gbif.org/country/HT/summary"
+        description: "Research case study: Caribbean ecosystems and biodiversity conservation.",
+        focus: "Investigate biodiversity documentation and data gaps.",
+        source: "https://www.gbif.org/country/HT/summary"
       },
 
       "Mauritius": {
-        description:
-          "Island ecosystems and endemic species.",
-        focus:
-          "Investigate island biodiversity and conservation.",
-        source:
-          "https://www.gbif.org/country/MU/summary"
+        description: "Research case study: island ecosystems and endemic species.",
+        focus: "Investigate island biodiversity and conservation.",
+        source: "https://www.gbif.org/country/MU/summary"
       },
 
       "Madagascar": {
-        description:
-          "Distinctive ecosystems and endemic biodiversity.",
-        focus:
-          "Compare documented biodiversity with research activity.",
-        source:
-          "https://www.gbif.org/country/MG/summary"
+        description: "Research case study: distinctive ecosystems and endemic biodiversity.",
+        focus: "Compare documented biodiversity with research activity.",
+        source: "https://www.gbif.org/country/MG/summary"
       },
 
       "New Zealand": {
-        description:
-          "Endemic species and biodiversity conservation.",
-        focus:
-          "Compare biodiversity monitoring and research coverage.",
-        source:
-          "https://www.gbif.org/country/NZ/summary"
+        description: "Research case study: endemic species and biodiversity conservation.",
+        focus: "Compare biodiversity monitoring and research coverage.",
+        source: "https://www.gbif.org/country/NZ/summary"
       },
 
       "Brazil": {
-        description:
-          "Tropical ecosystems and biodiversity.",
-        focus:
-          "Examine geographic differences in biodiversity records.",
-        source:
-          "https://www.gbif.org/country/BR/summary"
+        description: "Research case study: tropical ecosystems and biodiversity.",
+        focus: "Examine geographic differences in biodiversity records.",
+        source: "https://www.gbif.org/country/BR/summary"
       },
 
       "Indonesia": {
-        description:
-          "An archipelago with diverse tropical ecosystems.",
-        focus:
-          "Investigate biodiversity documentation across islands.",
-        source:
-          "https://www.gbif.org/country/ID/summary"
+        description: "Research case study: an archipelago with diverse tropical ecosystems.",
+        focus: "Investigate biodiversity documentation across islands.",
+        source: "https://www.gbif.org/country/ID/summary"
       },
 
       "South Africa": {
-        description:
-          "Diverse ecosystems and conservation research.",
-        focus:
-          "Compare research coverage across ecosystems.",
-        source:
-          "https://www.gbif.org/country/ZA/summary"
+        description: "Research case study: diverse ecosystems and conservation research.",
+        focus: "Compare research coverage across ecosystems.",
+        source: "https://www.gbif.org/country/ZA/summary"
       },
 
       "Costa Rica": {
-        description:
-          "Tropical biodiversity and conservation.",
-        focus:
-          "Explore relationships between conservation and research.",
-        source:
-          "https://www.gbif.org/country/CR/summary"
+        description: "Research case study: tropical biodiversity and conservation.",
+        focus: "Explore relationships between conservation and research.",
+        source: "https://www.gbif.org/country/CR/summary"
       },
 
       "Australia": {
-        description:
-          "Distinctive ecosystems and endemic species.",
-        focus:
-          "Compare biodiversity documentation and monitoring.",
-        source:
-          "https://www.gbif.org/country/AU/summary"
+        description: "Research case study: distinctive ecosystems and endemic species.",
+        focus: "Compare biodiversity documentation and monitoring.",
+        source: "https://www.gbif.org/country/AU/summary"
       }
     };
-
-    // --------------------------------------------------
-    // ELEMENTS AND MAP VARIABLES
-    // --------------------------------------------------
 
     const mapContainer = document.getElementById("map");
     const searchInput = document.getElementById("countrySearch");
     const searchMessage = document.getElementById("searchMessage");
     const countryList = document.getElementById("countryList");
-    const findButton = document.getElementById("findCountryButton");
 
     const width = 900;
     const height = 500;
 
+    let countries = [];
     let namesById = new Map();
     let countryByName = new Map();
-    let countries = [];
     let countryPaths;
     let svg;
     let projection;
     let zoomBehavior;
 
-    // --------------------------------------------------
-    // NORMALIZE COUNTRY NAMES
-    // --------------------------------------------------
-
-    function normalizeName(name) {
-      return String(name)
+    // Normalize names so capitalization, spaces, and accents do not
+    // prevent a country from being found.
+    function normalizeName(value) {
+      return value
         .normalize("NFD")
         .replace(/[\u0300-\u036f]/g, "")
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
     }
 
-    // --------------------------------------------------
-    // DISPLAY COUNTRY PROFILE
-    // --------------------------------------------------
-
+    // Display the selected country's research profile.
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -343,90 +347,99 @@
 
       document.getElementById("data-note").textContent =
         profile
-          ? "This is a preliminary research profile. Verified statistics should be added after collecting and checking the data."
+          ? "This is a preliminary research profile. Add verified statistics after collecting and checking your data."
           : "This country is not yet one of the project's selected case studies.";
     }
 
-    // --------------------------------------------------
-    // SELECT A COUNTRY
-    // --------------------------------------------------
-
-    function selectCountry(feature) {
-      const name = namesById.get(String(Number(feature.id)));
+    // Select a country and optionally zoom in.
+    function selectCountry(feature, zoomToCountry = false) {
+      const id = String(Number(feature.id));
+      const name = namesById.get(id);
 
       if (!name) {
         searchMessage.textContent =
-          "This map feature has no matching country name.";
+          "The map could not identify that country.";
         return;
       }
 
-      countryPaths.classed("selected", d =>
-        namesById.get(String(Number(d.id))) === name
-      );
+      countryPaths.classed("selected", featureInMap => {
+        return String(Number(featureInMap.id)) === id;
+      });
 
       showCountry(name);
 
       searchInput.value = name;
       searchMessage.textContent = "Selected " + name + ".";
+
+      if (zoomToCountry && projection && svg && zoomBehavior) {
+        const centroid = d3.geoCentroid(feature);
+        const point = projection(centroid);
+
+        if (point && point.every(Number.isFinite)) {
+          // Zoom farther in for tiny island countries.
+          const scale = name === "Mauritius" ? 8 : 2.2;
+
+          svg.transition()
+            .duration(500)
+            .call(
+              zoomBehavior.transform,
+              d3.zoomIdentity
+                .translate(
+                  width / 2 - point[0] * scale,
+                  height / 2 - point[1] * scale
+                )
+                .scale(scale)
+            );
+        }
+      }
     }
 
-    // --------------------------------------------------
-    // SEARCH FOR A COUNTRY
-    // --------------------------------------------------
-
+    // Search by country name, including Mauritius.
     function findCountry() {
-      const query = normalizeName(searchInput.value.trim());
+      const query = searchInput.value.trim();
 
       if (!query) {
-        searchMessage.textContent =
-          "Type a country name first.";
+        searchMessage.textContent = "Type a country name first.";
         return;
       }
 
-      const feature = countryByName.get(query);
+      const normalized = normalizeName(query);
+      let feature = countryByName.get(normalized);
+
+      // Explicit fallback for Mauritius.
+      if (!feature && normalized === "mauritius") {
+        feature = countries.find(country =>
+          String(Number(country.id)) === "480"
+        );
+      }
 
       if (!feature) {
-        searchMessage.textContent =
-          "Country not found in the geographic dataset. Try another spelling.";
+        const suggestions = [...countryByName.entries()]
+          .filter(([name]) => name.includes(normalized))
+          .slice(0, 5)
+          .map(([name, country]) =>
+            namesById.get(String(Number(country.id))) || name
+          );
+
+        searchMessage.textContent = suggestions.length
+          ? "No exact match. Try: " + suggestions.join(", ")
+          : "Country not found. Check the spelling or choose a suggestion.";
+
         return;
       }
 
-      selectCountry(feature);
-
-      const name = namesById.get(String(Number(feature.id)));
-      const centroid = d3.geoCentroid(feature);
-      const point = projection(centroid);
-
-      if (point && point.every(Number.isFinite)) {
-        const scale =
-          ["Mauritius", "Haiti", "Costa Rica"].includes(name) ? 5 : 2;
-
-        svg.transition()
-          .duration(500)
-          .call(
-            zoomBehavior.transform,
-            d3.zoomIdentity
-              .translate(
-                width / 2 - point[0] * scale,
-                height / 2 - point[1] * scale
-              )
-              .scale(scale)
-          );
-      }
+      selectCountry(feature, true);
     }
 
-    findButton.addEventListener("click", findCountry);
+    document
+      .getElementById("findCountryButton")
+      .addEventListener("click", findCountry);
 
     searchInput.addEventListener("keydown", event => {
       if (event.key === "Enter") {
-        event.preventDefault();
         findCountry();
       }
     });
-
-    // --------------------------------------------------
-    // LOAD MAP DATA AND INITIALIZE MAP
-    // --------------------------------------------------
 
     async function initializeMap() {
       try {
@@ -434,15 +447,19 @@
 
         const [worldResponse, namesResponse] = await Promise.all([
           fetch(
-            "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json"
+            "https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json"
           ),
           fetch(
             "https://cdn.jsdelivr.net/npm/world-countries@5.1.0/countries.json"
           )
         ]);
 
-        if (!worldResponse.ok || !namesResponse.ok) {
-          throw new Error("Could not load map data.");
+        if (!worldResponse.ok) {
+          throw new Error("Could not load world map data.");
+        }
+
+        if (!namesResponse.ok) {
+          throw new Error("Could not load country names.");
         }
 
         const [world, countryData] = await Promise.all([
@@ -450,7 +467,7 @@
           namesResponse.json()
         ]);
 
-        // Create numeric ID -> country name mappings.
+        // Load standard numeric country IDs and names.
         countryData.forEach(country => {
           if (country.ccn3 && country.name?.common) {
             namesById.set(
@@ -460,61 +477,76 @@
           }
         });
 
-        // Explicit mappings for the selected research countries.
-        [
-          ["124", "Canada"],
-          ["332", "Haiti"],
-          ["480", "Mauritius"],
-          ["450", "Madagascar"],
-          ["554", "New Zealand"],
-          ["76", "Brazil"],
-          ["360", "Indonesia"],
-          ["710", "South Africa"],
-          ["188", "Costa Rica"],
-          ["36", "Australia"]
-        ].forEach(([id, name]) => {
+        // Explicit numeric IDs for project case-study countries.
+        const requiredCountries = {
+          "124": "Canada",
+          "332": "Haiti",
+          "480": "Mauritius",
+          "450": "Madagascar",
+          "554": "New Zealand",
+          "76": "Brazil",
+          "360": "Indonesia",
+          "710": "South Africa",
+          "188": "Costa Rica",
+          "36": "Australia"
+        };
+
+        Object.entries(requiredCountries).forEach(([id, name]) => {
           namesById.set(id, name);
         });
 
-        // Convert geographic data into map features.
+        // Convert the geographic dataset into map features.
         countries = topojson.feature(
           world,
           world.objects.countries
         ).features;
 
-        // Build the searchable lookup from actual map features.
-        countryByName.clear();
-
+        // Index actual map features by normalized country name.
         countries.forEach(feature => {
           const id = String(Number(feature.id));
           const name = namesById.get(id);
 
           if (name) {
-            countryByName.set(
-              normalizeName(name),
-              feature
-            );
+            countryByName.set(normalizeName(name), feature);
           }
         });
 
-        // Populate suggestions from the same searchable lookup.
+        // Check whether Mauritius actually exists in the geographic data.
+        const mauritiusFeature = countries.find(feature =>
+          String(Number(feature.id)) === "480"
+        );
+
+        if (mauritiusFeature) {
+          countryByName.set("mauritius", mauritiusFeature);
+        }
+
+        // Build the autocomplete list from real geographic features.
         countryList.replaceChildren();
 
-        [...countryByName.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .forEach(([normalizedName, feature]) => {
-            const name = namesById.get(
-              String(Number(feature.id))
-            );
+        const countryOptions = new Set();
 
-            if (!name) return;
+        countries.forEach(feature => {
+          const name = namesById.get(String(Number(feature.id)));
 
+          if (name) {
+            countryOptions.add(name);
+          }
+        });
+
+        // Add Mauritius only if its geographic feature exists.
+        if (mauritiusFeature) {
+          countryOptions.add("Mauritius");
+        }
+
+        [...countryOptions]
+          .sort((a, b) => a.localeCompare(b))
+          .forEach(name => {
             const option = document.createElement("option");
             option.value = name;
             countryList.appendChild(option);
           });
 
-        // Draw the world map.
+        // Draw the map.
         svg = d3.select(mapContainer)
           .html("")
           .append("svg")
@@ -522,18 +554,20 @@
           .attr("role", "img")
           .attr("aria-label", "Interactive map of the world");
 
-        projection = d3.geoNaturalEarth1().fitExtent(
-          [[10, 10], [width - 10, height - 10]],
-          {
-            type: "FeatureCollection",
-            features: countries
-          }
-        );
+        projection = d3.geoNaturalEarth1()
+          .fitExtent(
+            [[10, 10], [width - 10, height - 10]],
+            {
+              type: "FeatureCollection",
+              features: countries
+            }
+          );
 
         const path = d3.geoPath(projection);
         const mapGroup = svg.append("g");
 
-        countryPaths = mapGroup.selectAll("path")
+        countryPaths = mapGroup
+          .selectAll("path")
           .data(countries)
           .join("path")
           .attr("class", "country")
@@ -556,7 +590,7 @@
             }
           });
 
-        // Enable zoom and pan.
+        // Enable map zooming.
         zoomBehavior = d3.zoom()
           .scaleExtent([1, 12])
           .on("zoom", event => {
@@ -565,29 +599,33 @@
 
         svg.call(zoomBehavior);
 
-        // Report whether Mauritius exists in the geographic lookup.
-        const mauritiusExists = countryByName.has(
-          normalizeName("Mauritius")
-        );
-
-        if (mauritiusExists) {
+        // Give a clear status instead of silently failing.
+        if (mauritiusFeature) {
           searchMessage.textContent =
-            `Map loaded. ${countryByName.size} countries are searchable, including Mauritius.`;
+            "Map loaded. Mauritius is included and searchable.";
         } else {
           searchMessage.textContent =
-            "Map loaded, but Mauritius is missing from the geographic data. Other countries remain searchable.";
+            "Map loaded, but Mauritius is missing from the geographic dataset.";
         }
+
+        console.log(
+          "Mauritius feature exists:",
+          Boolean(mauritiusFeature)
+        );
+
+        console.log(
+          "Total geographic features:",
+          countries.length
+        );
 
       } catch (error) {
         console.error("Map initialization failed:", error);
 
         mapContainer.textContent =
-          "The map could not load. Refresh the page or try again later.";
+          "The map could not load. Please refresh the page or try again later.";
 
         searchMessage.textContent =
-          "Map data failed to load. Check your internet connection and reload.";
-
-        searchMessage.classList.add("error");
+          "Map data failed to load. Check your internet connection.";
       }
     }
 
@@ -595,5 +633,6 @@
   </script>
 </body>
 </html>
+```
    
   
