@@ -354,10 +354,9 @@
 </div>
 
 <script>
-const countryInput = document.getElementById("countrySearch");
-
 function findCountry() {
-  const target = countryInput.value.trim().toLowerCase();
+  const target = document.getElementById("countrySearch")
+    .value.trim().toLowerCase();
 
   const countries = document.querySelectorAll("#map path.country");
 
@@ -365,17 +364,18 @@ function findCountry() {
     const name = country.getAttribute("aria-label");
 
     if (name && name.toLowerCase() === target) {
-      country.dispatchEvent(
-        new MouseEvent("click", { bubbles: true })
-      );
-
+      country.dispatchEvent(new MouseEvent("click", {
+        bubbles: true
+      }));
       return;
     }
   }
 
-  alert("Country not found. Check the spelling.");
+  alert("Country not found: " + target);
 }
 </script>
+</body>
+</html>
 </script>
 </body>
 </html>
