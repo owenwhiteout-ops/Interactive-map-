@@ -355,8 +355,20 @@
 
 <script>
 function findCountry() {
-  const target = document.getElementById("countrySearch")
-    .value.trim().toLowerCase();
+  const input = document.getElementById("countrySearch");
+  const target = input.value.trim().toLowerCase();
+
+  const match = countries.find(feature => {
+    const name = namesById.get(String(Number(feature.id)));
+    return name && name.toLowerCase() === target;
+  });
+
+  if (match) {
+    selectCountry(match);
+  } else {
+    alert("Country not found: " + input.value);
+  }
+}
 
   const countries = document.querySelectorAll("#map path.country");
 
