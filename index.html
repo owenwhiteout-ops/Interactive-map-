@@ -351,20 +351,24 @@
           }
         });
 
-        // Fill the autocomplete list from the countries on the map.
-        [...countryByName.entries()]
-          .sort((a, b) => a[0].localeCompare(b[0]))
-          .forEach(([key, feature]) => {
-            const name = namesById.get(String(Number(feature.id)));
-            if (!name) return;
+       // Fill autocomplete suggestions from the country map.
+const countryOptions = new Set();
 
-            const option = document.createElement("option");
-            option.value = name;
-            countryList.appendChild(option);
-          });
+countryByName.forEach((feature) => {
+  const name = namesById.get(String(Number(feature.id)));
+  if (name) countryOptions.add(name);
+});
 
-        mapContainer.replaceChildren();
+// Ensure Mauritius is included in the suggestions.
+countryOptions.add("Mauritius");
 
+[...countryOptions]
+  .sort((a, b) => a.localeCompare(b))
+  .forEach((name) => {
+    const option = document.createElement("option");
+    option.value = name;
+    countryList.appendChild(option);
+  });
         svg = d3.select(mapContainer)
           .append("svg")
           .attr("viewBox", `0 0 ${width} ${height}`)
