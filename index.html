@@ -359,8 +359,7 @@ function findCountry() {
   const target = input.value.trim().toLowerCase();
 
   const feature = countries.find(d => {
-    const id = String(Number(d.id));
-    const name = namesById.get(id);
+    const name = namesById.get(String(Number(d.id)));
     return name && name.toLowerCase() === target;
   });
 
@@ -370,7 +369,6 @@ function findCountry() {
     alert("Country not found: " + input.value);
   }
 }
-
   const countries = document.querySelectorAll("#map path.country");
 
   for (const country of countries) {
