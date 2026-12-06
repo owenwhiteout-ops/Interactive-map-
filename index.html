@@ -346,6 +346,47 @@
       showCountry(name);
     }
   </script>
+<div id="country-search" style="position:fixed;top:15px;left:15px;z-index:9999;background:white;padding:12px;border-radius:8px;box-shadow:0 2px 8px #999;">
+  <label for="countrySearch"><strong>Find a country:</strong></label><br>
+  <input id="countrySearch" list="countryList" placeholder="e.g. Mauritius" style="padding:8px;width:180px;">
+  <datalist id="countryList"></datalist>
+  <button onclick="findCountry()">Find</button>
+</div>
+
+<script>
+const countryInput = document.getElementById("countrySearch");
+const countryList = document.getElementById("countryList");
+
+document.querySelectorAll("path").forEach(path => {
+  const name = path.getAttribute("name") ||
+               path.getAttribute("data-name") ||
+               path.__data__?.properties?.name;
+
+  if (name) {
+    const option = document.createElement("option");
+    option.value = name;
+    countryList.appendChild(option);
+  }
+});
+
+function findCountry() {
+  const target = countryInput.value.trim().toLowerCase();
+
+  const country = [...document.querySelectorAll("path")].find(path => {
+    const name = path.getAttribute("name") ||
+                 path.getAttribute("data-name") ||
+                 path.__data__?.properties?.name;
+    return name && name.toLowerCase() === target;
+  });
+
+  if (country) {
+    country.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    country.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    alert("Country not found. Try its full English name.");
+  }
+}
+</script>
 </body>
 </html>
 ```
