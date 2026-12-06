@@ -265,7 +265,15 @@
         return;
       }
 
-      const feature = countryByName.get(query);
+      let feature = countryByName.get(query);
+
+// Fallback for Mauritius if its name exists in suggestions
+// but its geographic feature is missing from the lookup.
+if (!feature && query === normalizeName("Mauritius")) {
+  feature = countries.find(d =>
+    namesById.get(String(Number(d.id))) === "Mauritius"
+  );
+}
 
       if (!feature) {
         searchMessage.textContent =
