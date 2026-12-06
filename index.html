@@ -348,7 +348,8 @@
           const name = namesById.get(String(Number(feature.id)));
           if (name) {
             countryByName.set(normalizeName(name), feature);
-          }
+          const countries =
+          topojson.feature(world, world.objects.countries).features; }
         });
 
        // Fill autocomplete suggestions from the country map.
