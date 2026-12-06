@@ -355,37 +355,27 @@
 
 <script>
 const countryInput = document.getElementById("countrySearch");
-const countryList = document.getElementById("countryList");
-
-document.querySelectorAll("path").forEach(path => {
-  const name = path.getAttribute("name") ||
-               path.getAttribute("data-name") ||
-               path.__data__?.properties?.name;
-
-  if (name) {
-    const option = document.createElement("option");
-    option.value = name;
-    countryList.appendChild(option);
-  }
-});
 
 function findCountry() {
   const target = countryInput.value.trim().toLowerCase();
 
-  const country = [...document.querySelectorAll("path")].find(path => {
-    const name = path.getAttribute("name") ||
-                 path.getAttribute("data-name") ||
-                 path.__data__?.properties?.name;
-    return name && name.toLowerCase() === target;
-  });
+  const countries = document.querySelectorAll("#map path.country");
 
-  if (country) {
-    country.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-    country.scrollIntoView({ behavior: "smooth", block: "center" });
-  } else {
-    alert("Country not found. Try its full English name.");
+  for (const country of countries) {
+    const name = country.getAttribute("aria-label");
+
+    if (name && name.toLowerCase() === target) {
+      country.dispatchEvent(
+        new MouseEvent("click", { bubbles: true })
+      );
+
+      return;
+    }
   }
+
+  alert("Country not found. Check the spelling.");
 }
+</script>
 </script>
 </body>
 </html>
