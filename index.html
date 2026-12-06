@@ -341,16 +341,34 @@
           ["36", "Australia"]
         ].forEach(([id, name]) => namesById.set(id, name));
 
-        const countries =
-          topojson.feature(world, world.objects.countries).features;
+       const countries =
+  topojson.feature(world, world.objects.countries).features;
 
-        countries.forEach(feature => {
-          const name = namesById.get(String(Number(feature.id)));
-          if (name) {
-            countryByName.set(normalizeName(name), feature);
-          const countries =
-          topojson.feature(world, world.objects.countries).features; }
-        });
+countries.forEach(feature => {
+  const name = namesById.get(String(Number(feature.id)));
+
+  if (name) {
+    countryByName.set(normalizeName(name), feature);
+  }
+});
+
+// Ensure Mauritius is included in the autocomplete list.
+const countryOptions = new Set();
+
+countryByName.forEach(feature => {
+  const name = namesById.get(String(Number(feature.id)));
+  if (name) countryOptions.add(name);
+});
+
+countryOptions.add("Mauritius");
+
+[...countryOptions]
+  .sort((a, b) => a.localeCompare(b))
+  .forEach(name => {
+    const option = document.createElement("option");
+    option.value = name;
+    countryList.appendChild(option);
+  });
 
        // Fill autocomplete suggestions from the country map.
 const countryOptions = new Set();
