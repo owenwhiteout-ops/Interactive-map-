@@ -272,6 +272,7 @@
       },
 
       "Haiti": {
+        researchStudies: [{"title":"Haiti’s biodiversity threatened by nearly complete loss of primary forest","citation":"Hedges et al. (2018), PNAS","url":"https://consensus.app/papers/details/w:cacffde7-2300-4281-9f7b-f3aa8a50ab3b/?utm_source=chatgpt","finding":"The 2018 study estimated less than 1% of original primary forest remained; 42 of 50 highest and largest mountains had lost all primary forest. This is historical primary forest, not total forest cover."},{"title":"Composition of avian assemblage in a protected forested area in Haiti","citation":"Exantus and Cézilly (2023), Global Ecology and Conservation","url":"https://consensus.app/papers/details/w:102ee310-3c59-4677-a218-48a326d44dcd/?utm_source=chatgpt","finding":"Surveys at La Visite in 2019–2022 recorded 42 bird species, including 16 Hispaniola endemics and eight species of conservation concern."}],
         description: "Research case study: Caribbean ecosystems and biodiversity conservation.",
         focus: "Investigate biodiversity documentation and data gaps.",
         source: "https://www.gbif.org/country/HT/summary"
@@ -338,6 +339,7 @@
       },
 
       "Madagascar": {
+        researchStudies: [{"title":"Madagascar’s extraordinary biodiversity: Threats and opportunities","citation":"Ralimanana et al. (2022), Science","url":"https://consensus.app/papers/details/w:db12ece6-88d8-4d68-8c17-d1b449bbcfc4/?utm_source=chatgpt","finding":"The study reported terrestrial protected areas covering 10.4% of land and overlapping ranges of 97.1% of described native vertebrates with known distributions and 67.7% of plants."},{"title":"Losing lemurs: Declining populations and land cover changes over space and time","citation":"Narváez-Torres et al. (2024), American Journal of Primatology","url":"https://consensus.app/papers/details/w:acc589a6-a1c4-4d1d-9146-d426c0b498f5/?utm_source=chatgpt","finding":"Across five southeastern forest fragments, four diurnal or cathemeral lemur species declined in density during 2015–2019, with declines up to 80% for Varecia variegata. Not a national estimate."}],
         description: "Research case study: distinctive ecosystems and endemic biodiversity.",
         focus: "Compare documented biodiversity with research activity.",
         source: "https://www.gbif.org/country/MG/summary"
@@ -535,13 +537,13 @@
             const card = document.createElement("div");
             card.style.cssText = "border:1px solid #dce3d9;border-radius:9px;padding:12px;margin:10px 0;background:#f7faf7";
             const title = document.createElement("a");
-            title.href = "https://doi.org/" + study.doi;
+            title.href = study.url || "https://doi.org/" + study.doi;
             title.target = "_blank";
             title.rel = "noopener noreferrer";
             title.textContent = study.title;
             const citation = document.createElement("p");
             citation.className = "hint";
-            citation.textContent = study.citation + " | DOI: " + study.doi;
+            citation.textContent = study.citation + (study.doi ? " | DOI: " + study.doi : "");
             const finding = document.createElement("p");
             finding.textContent = study.finding;
             card.append(title, citation, finding);
