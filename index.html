@@ -267,7 +267,8 @@
           "Viruses": 46217,
           "Incerta Sedis": 332946
         },
-        source: "https://www.gbif.org/country/CA/summary"
+        source: "https://www.gbif.org/country/CA/summary",
+        references: [{ title: "Biodiversity in Canada: Commitments and Trends (2022)", publisher: "Commissioner of the Environment and Sustainable Development", url: "https://www.canada.ca/content/dam/oag-bvg/2021-2024-reports/documents/44128_e.pdf" }]
       },
 
       "Haiti": {
@@ -414,6 +415,23 @@
 
         link.className = "source-link";
         details.append(link);
+
+        if (profile.references?.length) {
+          addLabel("Additional research sources");
+          for (const reference of profile.references) {
+            const citation = document.createElement("p");
+            const report = document.createElement("a");
+            report.href = reference.url;
+            report.target = "_blank";
+            report.rel = "noopener noreferrer";
+            report.textContent = reference.title + " (PDF)";
+            const publisher = document.createElement("span");
+            publisher.className = "hint";
+            publisher.textContent = reference.publisher;
+            citation.append(report, document.createElement("br"), publisher);
+            details.append(citation);
+          }
+        }
       }
 
       document.getElementById("data-note").textContent =
