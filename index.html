@@ -306,7 +306,9 @@
           { group: "Reptiles", status: "Critically endangered", count: 2, percent: 22.2 },
           { group: "Reptiles", status: "Endangered", count: 2, percent: 22.2 }
         ],
-        references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }],
+        threats: "Invasive alien species are identified as the main threat to forest biodiversity in Mauritius.",
+        conservationEfforts: "Restoration of endemic forests includes weeding out invasive alien species.",
+        references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }, { title: "Terrestrial biodiversity – Status and threats", publisher: "Government of Mauritius – Biodiversity Clearing-House Mechanism", url: "http://chm.govmu.org/status-and-threats/terrestrial/#1478683968540-608c2b97-1727" }],
         source: "https://www.gbif.org/country/MU/summary"
       },
 
@@ -467,6 +469,18 @@
           note.className = "hint";
           note.textContent = "Counts and percentages as reported by Wild Wonders Watcher. Percentage denominators have not been verified and may differ from the total species counts above.";
           details.append(note);
+        }
+
+        for (const [label, content] of [
+          ["Main biodiversity threats", profile.threats],
+          ["Conservation efforts", profile.conservationEfforts]
+        ]) {
+          if (content) {
+            addLabel(label);
+            const paragraph = document.createElement("p");
+            paragraph.textContent = content;
+            details.append(paragraph);
+          }
         }
 
         if (profile.focus) {
