@@ -299,6 +299,13 @@
           "Amphibians": 2,
           "Flora species (estimated)": 2000
         },
+        conservationStatus: [
+          { group: "Mammals", status: "Endangered", count: 3, percent: 11.5 },
+          { group: "Birds", status: "Critically endangered", count: 2, percent: 3.4 },
+          { group: "Birds", status: "Endangered", count: 3, percent: 5.2 },
+          { group: "Reptiles", status: "Critically endangered", count: 2, percent: 22.2 },
+          { group: "Reptiles", status: "Endangered", count: 2, percent: 22.2 }
+        ],
         references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }],
         source: "https://www.gbif.org/country/MU/summary"
       },
@@ -437,6 +444,28 @@
           const note = document.createElement("p");
           note.className = "hint";
           note.textContent = "Species counts reported by Wild Wonders Watcher; distinct from GBIF occurrence records.";
+          details.append(note);
+        }
+
+        if (profile.conservationStatus?.length) {
+          addLabel("Conservation status");
+          const stats = document.createElement("dl");
+          stats.className = "stats";
+          for (const item of profile.conservationStatus) {
+            const row = document.createElement("div");
+            row.className = "stat-row";
+            const term = document.createElement("dt");
+            term.textContent = item.group + " – " + item.status;
+            const value = document.createElement("dd");
+            value.textContent = item.count + " (" + item.percent.toFixed(1) + "%)";
+            value.style.color = item.status === "Critically endangered" ? "#a12626" : "#92520b";
+            row.append(term, value);
+            stats.append(row);
+          }
+          details.append(stats);
+          const note = document.createElement("p");
+          note.className = "hint";
+          note.textContent = "Counts and percentages as reported by Wild Wonders Watcher. Percentage denominators have not been verified and may differ from the total species counts above.";
           details.append(note);
         }
 
