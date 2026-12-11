@@ -1,4 +1,3 @@
-```html
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -157,6 +156,30 @@
         padding: 12px;
       }
     }
+  
+    body { background: #f3f6f1; line-height: 1.55; }
+    header { padding: 32px max(24px, calc((100% - 1160px) / 2)); background: linear-gradient(120deg, #183f35, #28674d); }
+    header h1 { font-size: clamp(24px, 3vw, 36px); letter-spacing: -0.035em; line-height: 1.2; }
+    main { padding-top: 28px; }
+    .layout { grid-template-columns: minmax(0, 1.8fr) minmax(280px, 1fr); }
+    .map-box, .info-box { padding: 22px; border-radius: 16px; box-shadow: 0 4px 18px #183f3509; }
+    h2 { margin: 0 0 12px; letter-spacing: -0.025em; line-height: 1.25; }
+    .info-box h2 { margin-top: 12px; font-size: 28px; }
+    #map { background: #f7faf7; border: 1px solid #e5ebe3; border-radius: 10px; }
+    #country-description { color: #52645a; }
+    .profile-label { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: .08em; color: #52645a; margin: 20px 0 6px; }
+    .dataset-name { margin: 0; font-weight: 600; }
+    .stats { margin: 8px 0 18px; border: 1px solid #dce3d9; border-radius: 9px; overflow: hidden; }
+    .stat-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 9px 12px; font-size: 14px; }
+    .stat-row:nth-child(odd) { background: #f3f7f2; }
+    .stat-row + .stat-row { border-top: 1px solid #e5ebe3; }
+    .stat-row dt, .stat-row dd { margin: 0; }
+    .stat-row dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .source-link { display: inline-block; padding: 9px 12px; border: 1px solid #b9d2bf; border-radius: 7px; text-decoration: none; font-weight: 600; font-size: 14px; }
+    .source-link:hover { background: #e5f1e7; }
+    #data-note { border-top: 1px solid #e5ebe3; padding-top: 12px; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .map-box, .info-box { padding: 16px; } }
+
   </style>
 </head>
 
@@ -232,20 +255,20 @@
     // Research profiles for selected countries.
     const profiles = {
      "Canada": {
-  description: "Research case study: a high-income country with extensive biodiversity monitoring.",
-  focus: `Top dataset: EOD eBird Observation Dataset
-
-Number of Occurrences:
-Animalia: 200,477,147
-Plantae: 9,052,765
-Fungi: 16,115
-Bacteria: 1,118,004
-Chromista: 1,105,093
-Protozoa: 89,287
-Viruses: 46,217
-Incerta Sedis: 332,946`,
-  source: "https://www.gbif.org/country/CA/summary"
-},
+        description: "Research case study: a high-income country with extensive biodiversity monitoring.",
+        dataset: "EOD eBird Observation Dataset",
+        occurrences: {
+          "Animalia": 200477147,
+          "Plantae": 9052765,
+          "Fungi": 16115,
+          "Bacteria": 1118004,
+          "Chromista": 1105093,
+          "Protozoa": 89287,
+          "Viruses": 46217,
+          "Incerta Sedis": 332946
+        },
+        source: "https://www.gbif.org/country/CA/summary"
+      },
 
       "Haiti": {
         description: "Research case study: Caribbean ecosystems and biodiversity conservation.",
@@ -343,8 +366,45 @@ Incerta Sedis: 332,946`,
       details.replaceChildren();
 
       if (profile) {
-        const focus = document.createElement("p");
-        focus.textContent = "Research focus: " + profile.focus;
+        const addLabel = (label) => {
+          const heading = document.createElement("h3");
+          heading.className = "profile-label";
+          heading.textContent = label;
+          details.append(heading);
+        };
+
+        if (profile.dataset) {
+          addLabel("Top dataset");
+          const dataset = document.createElement("p");
+          dataset.className = "dataset-name";
+          dataset.textContent = profile.dataset;
+          details.append(dataset);
+        }
+
+        if (profile.occurrences) {
+          addLabel("Biodiversity occurrence records");
+          const stats = document.createElement("dl");
+          stats.className = "stats";
+          for (const [group, count] of Object.entries(profile.occurrences)) {
+            const row = document.createElement("div");
+            row.className = "stat-row";
+            const term = document.createElement("dt");
+            term.textContent = group;
+            const value = document.createElement("dd");
+            value.textContent = count.toLocaleString("en-CA");
+            row.append(term, value);
+            stats.append(row);
+          }
+          details.append(stats);
+        }
+
+        if (profile.focus) {
+          addLabel("Research focus");
+          const focus = document.createElement("p");
+          focus.textContent = profile.focus;
+          focus.style.whiteSpace = "pre-line";
+          details.append(focus);
+        }
 
         const link = document.createElement("a");
         link.href = profile.source;
@@ -352,7 +412,8 @@ Incerta Sedis: 332,946`,
         link.rel = "noopener noreferrer";
         link.textContent = "Explore this country's GBIF data";
 
-        details.append(focus, link);
+        link.className = "source-link";
+        details.append(link);
       }
 
       document.getElementById("data-note").textContent =
@@ -643,6 +704,3 @@ Incerta Sedis: 332,946`,
   </script>
 </body>
 </html>
-```
-   
-  
