@@ -311,6 +311,26 @@
           { group: "Seaweeds", measure: "species", count: 36 },
           { group: "Fish", measure: "recorded species", count: 340 }
         ],
+        researchStudies: [
+  {
+    "title": "A scoping literature review on the impacts of non-native species on the native terrestrial biodiversity of an oceanic island",
+    "citation": "Seeburrun et al. (2026), PeerJ 14:e20839",
+    "doi": "10.7717/peerj.20839",
+    "finding": "A review of 62 publications identified 273 documented impacts of non-native species: 65.2% negative, 34.1% positive and 0.7% neutral. These percentages describe impact records, not proportions of species."
+  },
+  {
+    "title": "Assessing the past and future impact of a long-term island restoration program",
+    "citation": "Young et al. (2025), Conservation Science and Practice 7:e70109",
+    "doi": "10.1111/csp2.70109",
+    "finding": "Using IUCN Green Status counterfactual assessments, researchers inferred that conservation prevented extinction for 9 of 10 endemic species assessed (six reptiles, three birds and one tree in the sample). This is an inferred outcome, not a national extinction-prevention rate."
+  },
+  {
+    "title": "Invasive Strawberry Guava weakens avian frugivory in native forests of an oceanic island",
+    "citation": "Seeburrun et al. (2026), PeerJ 14:e21749",
+    "doi": "10.7717/peerj.21749",
+    "finding": "At two protected forest sites, birds attacked artificial fruit models approximately three times as frequently in weeded areas as in invaded areas. This measures feeding attempts, not directly seed dispersal or bird population size."
+  }
+],
         threats: "Invasive alien species are identified as the main threat to forest biodiversity in Mauritius.",
         conservationEfforts: "Restoration of endemic forests includes weeding out invasive alien species.",
         references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }, { title: "Terrestrial biodiversity – Status and threats", publisher: "Government of Mauritius – Biodiversity Clearing-House Mechanism", url: "http://chm.govmu.org/status-and-threats/terrestrial/#1478683968540-608c2b97-1727" }, { title: "Mauritius country profile – Biodiversity", publisher: "Nairobi Convention", url: "https://ncs.nairobiconvention.org/mauritius-country-profile/biodiversity-mauritius-country-profile/" }],
@@ -507,6 +527,30 @@
             paragraph.textContent = content;
             details.append(paragraph);
           }
+        }
+
+        if (profile.researchStudies?.length) {
+          addLabel("Peer-reviewed research findings");
+          for (const study of profile.researchStudies) {
+            const card = document.createElement("div");
+            card.style.cssText = "border:1px solid #dce3d9;border-radius:9px;padding:12px;margin:10px 0;background:#f7faf7";
+            const title = document.createElement("a");
+            title.href = "https://doi.org/" + study.doi;
+            title.target = "_blank";
+            title.rel = "noopener noreferrer";
+            title.textContent = study.title;
+            const citation = document.createElement("p");
+            citation.className = "hint";
+            citation.textContent = study.citation + " | DOI: " + study.doi;
+            const finding = document.createElement("p");
+            finding.textContent = study.finding;
+            card.append(title, citation, finding);
+            details.append(card);
+          }
+          const note = document.createElement("p");
+          note.className = "hint";
+          note.textContent = "Studies discovered through Consensus; findings summarized from published abstracts. Study-specific results are not national census statistics.";
+          details.append(note);
         }
 
         if (profile.focus) {
