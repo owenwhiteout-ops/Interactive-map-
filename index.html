@@ -292,6 +292,14 @@
           "Viruses": 521,
           "Incertae sedis": 2023
         },
+        speciesCounts: {
+          "Mammals": 36,
+          "Birds": 96,
+          "Reptiles": 20,
+          "Amphibians": 2,
+          "Flora species (estimated)": 2000
+        },
+        references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }],
         source: "https://www.gbif.org/country/MU/summary"
       },
 
@@ -411,6 +419,27 @@
           details.append(stats);
         }
 
+        if (profile.speciesCounts) {
+          addLabel("Species counts by taxon");
+          const stats = document.createElement("dl");
+          stats.className = "stats";
+          for (const [group, count] of Object.entries(profile.speciesCounts)) {
+            const row = document.createElement("div");
+            row.className = "stat-row";
+            const term = document.createElement("dt");
+            term.textContent = group;
+            const value = document.createElement("dd");
+            value.textContent = (group.includes("estimated") ? "≈ " : "") + count.toLocaleString("en-CA");
+            row.append(term, value);
+            stats.append(row);
+          }
+          details.append(stats);
+          const note = document.createElement("p");
+          note.className = "hint";
+          note.textContent = "Species counts reported by Wild Wonders Watcher; distinct from GBIF occurrence records.";
+          details.append(note);
+        }
+
         if (profile.focus) {
           addLabel("Research focus");
           const focus = document.createElement("p");
@@ -436,7 +465,7 @@
             report.href = reference.url;
             report.target = "_blank";
             report.rel = "noopener noreferrer";
-            report.textContent = reference.title + " (PDF)";
+            report.textContent = reference.title + (reference.url.endsWith(".pdf") && !reference.title.endsWith("(PDF)") ? " (PDF)" : "");
             const publisher = document.createElement("span");
             publisher.className = "hint";
             publisher.textContent = reference.publisher;
