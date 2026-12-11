@@ -306,9 +306,14 @@
           { group: "Reptiles", status: "Critically endangered", count: 2, percent: 22.2 },
           { group: "Reptiles", status: "Endangered", count: 2, percent: 22.2 }
         ],
+        marineBiodiversity: [
+          { group: "Marine algae", measure: "genera", count: 160 },
+          { group: "Seaweeds", measure: "species", count: 36 },
+          { group: "Fish", measure: "recorded species", count: 340 }
+        ],
         threats: "Invasive alien species are identified as the main threat to forest biodiversity in Mauritius.",
         conservationEfforts: "Restoration of endemic forests includes weeding out invasive alien species.",
-        references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }, { title: "Terrestrial biodiversity – Status and threats", publisher: "Government of Mauritius – Biodiversity Clearing-House Mechanism", url: "http://chm.govmu.org/status-and-threats/terrestrial/#1478683968540-608c2b97-1727" }],
+        references: [{ title: "Biodiversity statistics – Mauritius", publisher: "Wild Wonders Watcher", url: "https://wildwonderswatcher.com/en/discover/biodiversity-statistics-mauritius" }, { title: "Terrestrial biodiversity – Status and threats", publisher: "Government of Mauritius – Biodiversity Clearing-House Mechanism", url: "http://chm.govmu.org/status-and-threats/terrestrial/#1478683968540-608c2b97-1727" }, { title: "Mauritius country profile – Biodiversity", publisher: "Nairobi Convention", url: "https://ncs.nairobiconvention.org/mauritius-country-profile/biodiversity-mauritius-country-profile/" }],
         source: "https://www.gbif.org/country/MU/summary"
       },
 
@@ -446,6 +451,27 @@
           const note = document.createElement("p");
           note.className = "hint";
           note.textContent = "Species counts reported by Wild Wonders Watcher; distinct from GBIF occurrence records.";
+          details.append(note);
+        }
+
+        if (profile.marineBiodiversity?.length) {
+          addLabel("Marine biodiversity");
+          const stats = document.createElement("dl");
+          stats.className = "stats";
+          for (const item of profile.marineBiodiversity) {
+            const row = document.createElement("div");
+            row.className = "stat-row";
+            const term = document.createElement("dt");
+            term.textContent = item.group + " (" + item.measure + ")";
+            const value = document.createElement("dd");
+            value.textContent = "> " + item.count.toLocaleString("en-CA");
+            row.append(term, value);
+            stats.append(row);
+          }
+          details.append(stats);
+          const note = document.createElement("p");
+          note.className = "hint";
+          note.textContent = "Reported for Mauritian waters by the Nairobi Convention country profile. Figures are lower bounds and represent different taxonomic measures.";
           details.append(note);
         }
 
