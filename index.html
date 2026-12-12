@@ -2099,6 +2099,70 @@
         }catch(e){gstatus.textContent="Source request failed: "+e.message;}finally{if(v===gv)runGap.disabled=false;}
       });
       gap.append(sample,weight,weightLabel,runGap,gstatus,gout);
+
+      const blind=researchSection("blind-spot-detector","Biodiversity Blind Spot Detector","Explore taxonomic imbalance, dataset concentration, metadata completeness and recording history using live GBIF occurrence records.");
+      const bc=researchSelect([...forestCodes.keys()].sort().map(n=>[n,n]));bc.value="Mauritius";
+      const bs=document.createElement("p"),bo=document.createElement("div");bs.setAttribute("role","status");let bv=0;
+      const br=researchButton("Detect documentation patterns",async()=>{
+        const v=++bv,name=bc.value,iso=forestCodes.get(name);bo.replaceChildren();bs.textContent="Retrieving GBIF summaries…";
+        try{
+          const base={country:iso,occurrenceStatus:"PRESENT",limit:0};
+          const fields=["classKey","kingdomKey","datasetKey","year","basisOfRecord"];
+          const results=await Promise.allSettled(fields.map(f=>gbifJSON("occurrence/search",{...base,facet:f,facetLimit:100})));
+          if(v!==bv)return;
+          const valid=results.find(r=>r.status==="fulfilled"&&typeof r.value.count==="number");
+          if(!valid)throw Error("No valid occurrence summary");
+          const total=valid.value.count,rows=[],questions=[];
+          bs.textContent=name+" — "+total.toLocaleString()+" indexed presence records; not population size.";
+          for(let i=0;i<fields.length;i++){
+            const field=fields[i],r=results[i],h=document.createElement("h3");h.textContent=({classKey:"Taxonomic classes",kingdomKey:"Kingdoms",datasetKey:"Dataset dependency",year:"Recording history",basisOfRecord:"Record types"})[field];bo.append(h);
+            if(r.status!=="fulfilled"){const p=document.createElement("p");p.textContent="Source unavailable.";bo.append(p);continue;}
+            const counts=r.value.facets?.find(f=>f.field.toLowerCase().replaceAll("_","")===field.toLowerCase())?.counts||[];
+            const entries=await Promise.all(counts.slice(0,field==="year"?100:15).map(async d=>{
+              let label=d.name;
+              try{if(field.endsWith("Key")&&field!=="datasetKey"){const t=await gbifJSON("species/"+d.name,{});label=t.canonicalName||t.scientificName||label;}else if(field==="datasetKey"){const t=await gbifJSON("dataset/"+d.name,{});label=t.title||label;}}catch{}
+              return {key:d.name,label,count:d.count};
+            }));
+            if(v!==bv)return;
+            if(field==="year")entries.sort((a,b)=>Number(a.key)-Number(b.key));
+            simpleTable(bo,["Category","Records","Share of all records"],entries.map(d=>[d.label,d.count.toLocaleString(),total?(100*d.count/total).toFixed(2)+"%":"—"]));
+            for(const d of entries)rows.push([field,d.key,d.label,d.count,total?d.count/total:""]);
+            const coverage=d3.sum(counts,d=>d.count);
+            const p=document.createElement("p");p.className="hint";p.textContent="Returned facet buckets account for "+(total?(100*coverage/total).toFixed(1):"0")+"% of records. Unreturned categories and missing metadata are not distinguished.";bo.append(p);
+            if(field==="datasetKey"&&entries.length&&total)questions.push("How sensitive are findings for "+name+" to the leading dataset, which contributes "+(100*entries[0].count/total).toFixed(1)+"% of indexed records?");
+            if(field==="classKey"&&entries.length>1)questions.push("What sampling, digitization or taxonomic factors explain the difference in recorded observations between "+entries[0].label+" and "+entries.at(-1).label+" in "+name+"?");
+            if(field==="year"&&entries.length>1)questions.push("How have recording practices changed between "+entries[0].label+" and "+entries.at(-1).label+" in "+name+"?");
+          }
+          const meta=await Promise.allSettled([gbifJSON("occurrence/search",{...base,hasCoordinate:true}),gbifJSON("occurrence/search",{...base,hasCoordinate:true,hasGeospatialIssue:false})]);if(v!==bv)return;
+          const mh=document.createElement("h3");mh.textContent="Geographic metadata";bo.append(mh);
+          const mr=meta.map((r,i)=>[i?"Coordinates without flagged geospatial issues":"Records with coordinates",r.status==="fulfilled"&&typeof r.value.count==="number"?r.value.count:null]);
+          simpleTable(bo,["Measure","Records","Share"],mr.map(([l,n])=>[l,n??"Unavailable",n!==null&&total?(100*n/total).toFixed(2)+"%":"—"]));
+          for(const [l,n] of mr)rows.push(["metadata",l,l,n??"",n!==null&&total?n/total:""]);
+          const qh=document.createElement("h3");qh.textContent="Suggested research questions";bo.append(qh);const ul=document.createElement("ul");for(const q of questions){const li=document.createElement("li");li.textContent=q;ul.append(li);}bo.append(ul);
+          const caveat="Record imbalance is not evidence of species scarcity or research neglect. Facets are limited to returned buckets; year refers to occurrence year, not publication or discovery year. Coordinates are summarized only; no sensitive locations are shown.";
+          const note=document.createElement("p");note.className="hint";note.textContent=caveat;bo.append(note);
+          exportResearch(bo,"blind-spots-"+iso,[["Facet","Key","Label","Records","Share"],...rows],"# Research opportunity report: "+name+"\n\nRetrieved "+new Date().toISOString()+"\n\nTotal records: "+total+"\n\n"+questions.join("\n\n")+"\n\n"+caveat+"\n\nSource: https://www.gbif.org/country/"+iso+"/summary");
+        }catch(e){if(v===bv)bs.textContent="Unable to retrieve summaries: "+e.message;}
+      });blind.append(bc,br,bs,bo);
+      const twins=researchSection("ecological-twins","Ecological Twin Finder","Find countries with similar measured environmental profiles using standardized Euclidean distance. Similarity is not ecological equivalence.");
+      const tc=researchSelect([...rankCountries].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([id,c])=>[id,c.name]));tc.value="MUS";
+      const ty=document.createElement("input");ty.type="number";ty.min=1990;ty.max=new Date().getFullYear();ty.value=2022;ty.setAttribute("aria-label","Reporting year");
+      const to=document.createElement("div");let tv=0;
+      const metrics=["AG.LND.FRST.ZS","AG.LND.AGRI.ZS","ER.LND.PTLD.ZS","EN.POP.DNST","SP.URB.TOTL.IN.ZS"];
+      twins.append(tc,ty,researchButton("Find similar countries",async()=>{
+        const v=++tv,id=tc.value,year=Number(ty.value);to.textContent="Matching environmental indicators…";
+        try{
+          const maps=await Promise.all(metrics.map(c=>corrFetch(c,year)));if(v!==tv)return;
+          const ids=[...maps[0].keys()].filter(k=>maps.every(m=>m.has(k)));
+          if(!ids.includes(id)||ids.length<3){to.textContent="Selected country lacks complete data for this year, or sample is too small.";return;}
+          const cols=maps.map(m=>ids.map(k=>m.get(k))),sd=cols.map(c=>d3.deviation(c));
+          if(sd.some(x=>!(x>0)))throw Error("Constant indicator");
+          const ranked=ids.filter(k=>k!==id).map(k=>({id:k,distance:Math.sqrt(d3.mean(maps,(m,i)=>((m.get(k)-m.get(id))/sd[i])**2))})).sort((a,b)=>a.distance-b.distance);
+          to.replaceChildren();simpleTable(to,["Country","Standardized distance",...metrics.map(c=>corrIndicators[c])],[[rankCountries.get(id).name,"Reference",...maps.map(m=>m.get(id))],...ranked.slice(0,15).map(d=>[rankCountries.get(d.id).name,d.distance.toFixed(3),...maps.map(m=>m.get(d.id))])]);
+          const p=document.createElement("p");p.textContent=ids.length+" complete countries; lower distance means more similar on these five equally weighted indicators. No climate, species composition or phylogenetic similarity is measured.";to.append(p);
+          exportResearch(to,"ecological-twins-"+id+"-"+year,[["ISO3","Country","Distance",...metrics],...ranked.map(d=>[d.id,rankCountries.get(d.id).name,d.distance,...maps.map(m=>m.get(d.id))])],"# Environmental similarity\n\nReference: "+id+"; year: "+year+"\n\n"+p.textContent+"\n\n"+metrics.map(c=>"https://data.worldbank.org/indicator/"+c).join("\n"));
+        }catch(e){if(v===tv)to.textContent="Analysis failed: "+e.message;}
+      }),to);
       const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
       const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
       const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
@@ -2115,7 +2179,7 @@
         {title:"Species",description:"Investigate species occurrence records and distributions.",items:[["species-explorer","Species distribution"]]},
         {title:"Atlas",description:"Explore historical environmental maps and global rankings.",items:[["global-heatmap","Historical atlas"],["global-rankings","Global rankings"]]},
         {title:"Analysis",description:"Run statistical analyses and inspect source coverage.",items:[["correlation-explorer","Correlation explorer"],["statistical-laboratory","Statistical laboratory"],["correlation-matrix","Multiple regression & matrix"],["analysis-coverage","Data availability"]]},
-        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["research-notebook","Research notebook"]]},
+        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["research-notebook","Research notebook"]]},
         {title:"Resources",description:"Explore original data sources and scientific definitions.",items:[["data-library","Data library"],["scientific-glossary","Glossary"]]}
       ];
       const heading=document.createElement("div");heading.className="workspace-heading";heading.hidden=true;
