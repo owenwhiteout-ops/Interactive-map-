@@ -364,6 +364,8 @@
       <p><a href="https://www.cbd.int/" target="_blank" rel="noopener">Convention on Biological Diversity</a> — national biodiversity strategies</p>
       <p><a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> — scholarly literature metadata</p>
     </section>
+    <section class="rank-box" id="literature-explorer"><h2>Scientific literature explorer</h2><p>Discover journal articles by topic and country keyword. Search results are candidates, not screened evidence.</p><div class="compare-controls"><label>Country <select id="litCountry"></select></label><label>Topic <input id="litTopic" value="biodiversity conservation"></label><label>From year <input id="litYear" type="number" min="1900" max="2100" value="2000"></label><button id="litRun">Search literature</button></div><p id="litStatus" role="status"></p><div id="litResults"></div></section>
+    <section class="rank-box" id="research-coverage"><h2>Curated research coverage</h2><p>Coverage of this observatory's manually curated studies, not global research output.</p><div class="compare-controls"><label>Filter countries <input id="coverageFilter" type="search"></label><label><input id="coverageGaps" type="checkbox"> Only countries without curated studies</label></div><div id="coverageResults"></div></section>
     <p class="hint">
       Geographic boundaries: Natural Earth data distributed through World Atlas.
       Country descriptions are preliminary research notes, not verified biodiversity statistics.
@@ -959,6 +961,24 @@
         }catch(e){out.textContent="OBIS data unavailable or country filter unsupported.";button.disabled=false;}
       });
     }
+    function initLiterature(){
+      const select=document.getElementById("litCountry"),out=document.getElementById("litResults"),status=document.getElementById("litStatus"),button=document.getElementById("litRun");
+      for(const name of [...forestCodes.keys()].sort()){const option=document.createElement("option");option.value=name;option.textContent=name;select.append(option);}select.value="Mauritius";
+      button.addEventListener("click",async()=>{
+        const name=select.value,topic=document.getElementById("litTopic").value.trim(),year=Number(document.getElementById("litYear").value);if(!topic||!Number.isInteger(year)||year<1900||year>new Date().getFullYear()){status.textContent="Enter a topic and valid starting year.";return;}
+        button.disabled=true;out.replaceChildren();status.textContent="Searching Crossref…";
+        try{const params=new URLSearchParams({query:name+" "+topic,filter:"type:journal-article,from-pub-date:"+year+"-01-01",rows:"50",select:"DOI,title,author,issued,container-title,is-referenced-by-count",sort:"relevance"});const url="https://api.crossref.org/works?"+params;const response=await fetch(url);if(!response.ok)throw Error("HTTP");const data=await response.json();const items=data.message?.items;if(!Array.isArray(items))throw Error("Invalid response");
+        const rows=items.map(d=>({title:d.title?.[0]||"Untitled",authors:(d.author||[]).map(a=>[a.given,a.family].filter(Boolean).join(" ")||a.name||"").filter(Boolean).join("; "),year:d.issued?.["date-parts"]?.[0]?.[0]??"",journal:d["container-title"]?.[0]||"",citations:d["is-referenced-by-count"]??"",doi:d.DOI||""}));
+        status.textContent=rows.length+" candidate articles shown, ranked by relevance. Geographic relevance and peer-review status require screening.";
+        const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of ["Article","Year","Journal","Crossref citations"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+        for(const d of rows){const row=table.insertRow(),cell=row.insertCell(),a=document.createElement("a");a.href="https://doi.org/"+encodeURI(d.doi);a.textContent=d.title;a.target="_blank";a.rel="noopener noreferrer";cell.append(a);const authors=document.createElement("small");authors.style.display="block";authors.textContent=d.authors;cell.append(authors);row.insertCell().textContent=d.year;row.insertCell().textContent=d.journal;row.insertCell().textContent=d.citations;}out.append(table);
+        const note=document.createElement("p");note.className="hint";note.textContent="Keyword retrieval is not a systematic review. Citation counts reflect Crossref coverage and are not quality scores. Results are not automatically added to curated findings.";out.append(note);
+        exportResearch(out,"literature-"+forestCodes.get(name),[["Title","Authors","Year","Journal","Crossref citations","DOI"],...rows.map(d=>[d.title,d.authors,d.year,d.journal,d.citations,d.doi])],"# Literature search: "+name+" — "+topic+"\n\nUnscreened candidate records; first 50 relevance-ranked results.\n\nSource: "+url);
+        }catch(e){status.textContent="Crossref unavailable. Try again later.";}finally{button.disabled=false;}
+      });
+      const render=()=>{const target=document.getElementById("coverageResults"),query=document.getElementById("coverageFilter").value.toLowerCase(),gaps=document.getElementById("coverageGaps").checked;const rows=[...forestCodes.keys()].sort().map(name=>[name,profiles[name]?.researchStudies?.length||0]);target.replaceChildren();const p=document.createElement("p");p.textContent=rows.filter(r=>r[1]>0).length+" of "+rows.length+" listed countries/territories have curated studies · "+rows.reduce((a,r)=>a+r[1],0)+" study entries";target.append(p);const filtered=rows.filter(r=>r[0].toLowerCase().includes(query)&&(!gaps||r[1]===0)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));simpleTable(target,["Country / territory","Curated study entries"],filtered);exportResearch(target,"curated-research-coverage",[["Country","Curated study entries"],...filtered],"# Observatory coverage\n\nCounts of curated entries only; zero does not imply absence of scientific research.");};
+      document.getElementById("coverageFilter").addEventListener("input",render);document.getElementById("coverageGaps").addEventListener("change",render);render();
+    }
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -1358,6 +1378,7 @@
         initializeComparison();
         initRankings(countryData);
         initCorrelation();
+        initLiterature();
 
         // Draw the map.
         svg = d3.select(mapContainer)
