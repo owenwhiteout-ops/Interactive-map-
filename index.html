@@ -472,6 +472,8 @@
 
       "Seychelles": {"description":"Island biodiversity and restoration research.","focus":"Endemic bird recovery and invasive mammal management.","source":"https://www.gbif.org/country/SC/summary","researchStudies":[{"title":"Invasive mammal eradication on islands results in substantial conservation gains","citation":"Jones et al. (2016), PNAS","doi":"10.1073/pnas.1521179113","finding":"The Seychelles magpie robin was among four species whose Red List extinction-risk category decreased following invasive mammal eradication. The multinational review documented benefits for 236 native species; that total is global, not Seychelles-specific."}]},
       "Ecuador": {"description":"Andean and Galápagos biodiversity research.","focus":"Island restoration and threatened endemic vertebrates.","source":"https://www.gbif.org/country/EC/summary","researchStudies":[{"title":"Globally important islands where eradicating invasive mammals will benefit highly threatened vertebrates","citation":"2019, PLOS ONE","url":"https://pmc.ncbi.nlm.nih.gov/articles/PMC6436766/","finding":"The global prioritization identified Floreana as a candidate for invasive mammal management benefiting three threatened birds: medium tree finch, Galápagos petrel and Galápagos penguin. These are predicted benefits, not measured recovery."}]},
+      "Tanzania": {"description":"Coastal forest biodiversity, habitat loss and community conservation.","focus":"Historical coastal forest assessments and reserve management.","source":"https://doi.org/10.1017/S003060531500099X","researchStudies":[{"title":"Two decades of change in state, pressure and conservation responses in the coastal forest biodiversity hotspot of Tanzania","citation":"Burgess et al. (2017), Oryx 51, 77–86 (online 2016)","doi":"10.1017/S003060531500099X","finding":"Coastal forest extent fell from 420,765 ha in 1990 to 273,709 ha in 2007. Reserved land increased by 22% between 1995 and 2014, and at least 141 new village forest reserves were established. The assessment identified 325 endemic vascular plant taxa, including 264 species, within the Tanzanian coastal forest hotspot. These are regional historical estimates, not current national totals."}]},
+      "Sri Lanka": {"description":"Island biodiversity and exceptional terrestrial and marine endemism.","focus":"National biodiversity inventories and marine conservation.","source":"https://www.cbd.int/countries/profile?country=lk","nationalFindings":[["Hard coral species","208"],["Marine mollusc species","756"],["Marine fish species",">1,300"],["Angiosperm species","Approximately 3,000"],["Endemic angiosperms","Approximately 25%"],["Endemic indigenous vertebrates excluding marine forms","43%"]]},
       "New Zealand": {
         researchStudies: [{"title":"Purposes, outcomes and challenges of eradicating invasive mammals from New Zealand islands: an historical perspective","citation":"Towns et al. (2012), Wildlife Research 40, 94–107","url":"https://consensus.app/papers/towns-west-purposes-outcomes-and-challenges-of-eradicating/w:60884d53-de2f-482e-b06a-29c2555009d8/?utm_source=chatgpt","finding":"The historical review reported removal of invasive mammals from at least 100 offshore islands (approximately 45,000 hectares), including at least 180 populations of 14 invasive mammal species. More than 70 terrestrial vertebrate species were recovering or expected to benefit. These are historical findings, not current totals."},{"title":"Long‐term biodiversity trajectories for pest‐managed ecological restorations: eradication vs. suppression","citation":"Binny et al. (2021), Ecological Monographs 91, e01439","url":"https://consensus.app/papers/binny-innes-long‐term-biodiversity-trajectories-for/w:530e1fb8-0eb6-4991-af9d-b35284e5f504/?utm_source=chatgpt","finding":"A national meta-analysis of 447 biodiversity responses at 16 restoration projects found benefits from invasive mammal management over two decades; deeply endemic species responded most strongly."},{"title":"Eradication confirmation of mice from Antipodes Island and subsequent terrestrial bird recovery","citation":"Horn et al. (2022), New Zealand Journal of Ecology","url":"https://consensus.app/papers/horn-cox-eradication-confirmation-of-mice-from-antipodes/w:e81e1979-cb7b-4856-9137-43325136fbf7/?utm_source=chatgpt","finding":"Mouse eradication undertaken in 2016 was confirmed in 2018. Six years of monitoring showed positive long-term responses in abundance estimates for Antipodes Island snipe, pipit and Reischek’s parakeet."}],
         description: "Research case study: endemic species and biodiversity conservation.",
@@ -795,7 +797,7 @@
     function organizeProfile(details) {
       const groups = [
         ["habitat","Habitat & trends",["Country geography","Historical indicator explorer"]],
-        ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity","Live biodiversity documentation","Marine occurrence records"]],
+        ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity","Live biodiversity documentation","Marine occurrence records","National biodiversity inventory"]],
         ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts","Standardized biodiversity indicators"]],
         ["research","Scientific research",["Peer-reviewed research findings","Research focus","Research publication activity"]],
         ["sources","Sources",["Additional research sources"]]
@@ -1110,6 +1112,7 @@
           }
         }
 
+        if(profile.nationalFindings?.length){addLabel("National biodiversity inventory");simpleTable(details,["Reported measure","Value"],profile.nationalFindings);const note=document.createElement("p");note.className="hint";note.textContent="CBD country profile: historical reported inventory, not a current census or peer-reviewed study.";details.append(note);}
         if (profile.researchStudies?.length) {
           addLabel("Peer-reviewed research findings");
           for (const study of profile.researchStudies) {
@@ -1130,7 +1133,7 @@
           }
           const note = document.createElement("p");
           note.className = "hint";
-          note.textContent = "Studies discovered through Consensus; findings summarized from published abstracts. Study-specific results are not national census statistics.";
+          note.textContent = "Findings summarized from cited publications, including abstracts or available full text. Study-specific results are not national census statistics.";
           details.append(note);
         }
 
