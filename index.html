@@ -2023,6 +2023,57 @@
           exportResearch(mout,"multivariate-"+year,[["ISO3","Country",...codes],...ids.map(id=>[id,rankCountries.get(id).name,...maps.map(m=>m.get(id))])],"# Multivariate analysis\n\n"+report+"\n\n"+caveat.textContent+"\n\nSources:\n"+codes.map(c=>"https://data.worldbank.org/indicator/"+c).join("\n"));
         }catch(e){if(v===mv)mout.textContent="Analysis failed: "+e.message;}
       }),mout);
+
+      const gap=researchSection("research-gap-index","Global Biodiversity Research Gap Index — experimental v0.1","A relative documentation-gap proxy (default: GBIF density only), not a measure of true biodiversity, conservation urgency or research quality. Compare GBIF occurrence density and curated study density within a selected sample.");
+      const methodology=document.createElement("details"),methodTitle=document.createElement("summary");methodTitle.textContent="Methodology and limitations";methodology.append(methodTitle);
+      const methodText=document.createElement("p");methodText.textContent="For each country, retrieve GBIF occurrence count and the number of studies curated by this observatory, plus World Bank land area for 2022. Calculate records per square kilometre and curated studies per 10,000 square kilometres. Rank each ratio within the complete sample using average tied ranks, with lower ratios assigned higher gap percentiles. Combine the two percentiles with user-selected weights. Scores range from 0 to 100 and are relative to this sample only. Neither ratio estimates undiscovered species. Sampling effort, digitization, taxonomy, marine records, country size and data-sharing practices can bias both measures. Curated study counts reflect this website’s editorial effort, not national publication output. Land area is not marine area; restrict interpretation accordingly. No missing values are imputed.";
+      methodology.append(methodText);gap.append(methodology);
+      const sample=researchSelect([["curated","Curated country profiles"],["all","All available countries and territories"]]);
+      const weight=document.createElement("input");weight.type="range";weight.min=0;weight.max=100;weight.value=100;weight.setAttribute("aria-label","Weight for occurrence density");
+      const weightLabel=document.createElement("span");weightLabel.textContent="Density weight 100%; curated study density 0%";
+      const gstatus=document.createElement("p");gstatus.setAttribute("aria-live","polite");
+      const gout=document.createElement("div");let gv=0,gdata=[],gfail=[],gscope="",gtime="";
+      function gapRender(){
+        gout.replaceChildren();if(gdata.length<3){gout.textContent="At least three complete countries are required.";simpleTable(gout,["Country","Reason"],gfail);return;}
+        const w=Number(weight.value)/100,n=gdata.length;
+        const a=ranks(gdata.map(d=>d.density)),b=ranks(gdata.map(d=>d.perSpecies));
+        const rows=gdata.map((d,i)=>({...d,da:100*(n-a[i])/(n-1),db:100*(n-b[i])/(n-1)})).map(d=>({...d,score:w*d.da+(1-w)*d.db})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+        const baseline=gdata.map((d,i)=>({name:d.name,score:(100*(n-a[i])/(n-1)+100*(n-b[i])/(n-1))/2})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+        const baseRank=new Map(baseline.map((d,i)=>[d.name,i+1]));
+        const fmt=v=>Number(v).toLocaleString("en-CA",{maximumFractionDigits:3});
+        simpleTable(gout,["Country","Records","Curated studies","Land km²","Records/km²","Studies/10,000 km²","Gap score","Equal-weight rank"],rows.map(d=>[d.name,fmt(d.records),fmt(d.species),fmt(d.area),fmt(d.density),fmt(d.perSpecies),d.score.toFixed(1),baseRank.get(d.name)]));
+        const byName=new Map(rows.map(d=>[d.name,d.score]));
+        const svg=d3.create("svg").attr("viewBox","0 0 900 470").attr("role","img").attr("aria-label","Relative documentation gap scores");
+        const proj=d3.geoNaturalEarth1().fitExtent([[8,8],[892,462]],{type:"FeatureCollection",features:countries});
+        const path=d3.geoPath(proj),color=d3.scaleSequential(d3.interpolateYlOrRd).domain([0,100]);
+        svg.selectAll("path").data(countries).join("path").attr("d",path).attr("stroke","white").attr("stroke-width",.4).attr("fill",f=>{const name=namesById.get(String(Number(f.id)));return byName.has(name)?color(byName.get(name)):"#d5d9d6";}).append("title").text(f=>{const name=namesById.get(String(Number(f.id)))||"Unknown";return name+": "+(byName.has(name)?byName.get(name).toFixed(1):"Not scored");});
+        gout.append(svg.node());const legend=document.createElement("p");legend.textContent="Pale yellow: lower relative gap; dark red: higher relative gap; grey: not scored. Equal-weight rank is a sensitivity reference, not a validation.";gout.append(legend);
+        if(gfail.length){const d=document.createElement("details"),h=document.createElement("summary");h.textContent="Excluded countries ("+gfail.length+")";d.append(h);simpleTable(d,["Country","Reason"],gfail);gout.append(d);}
+        exportResearch(gout,"documentation-gap-v01",[["Country","ISO3","Records","Curated studies","Land km2 (2022)","Records/km2","Studies/10,000 km²","Density percentile","Species percentile","Gap score","Density weight","Equal-weight rank","Retrieved UTC"],...rows.map(d=>[d.name,d.id,d.records,d.species,d.area,d.density,d.perSpecies,d.da,d.db,d.score,w,baseRank.get(d.name),gtime])],"# Experimental biodiversity documentation gap index v0.1\n\nSample: "+gscope+"\nRetrieved: "+gtime+"\nComplete countries: "+n+"\nExcluded: "+gfail.length+"\nDensity weight: "+w+"\n\n"+methodText.textContent+"\n\nSources: https://api.gbif.org/v1/occurrence/search ; https://data.worldbank.org/indicator/AG.LND.TOTL.K2\n\nExclusions: "+JSON.stringify(gfail));
+      }
+      weight.addEventListener("input",()=>{weightLabel.textContent="Density weight "+weight.value+"%; curated study density "+(100-Number(weight.value))+"%";if(gdata.length)gapRender();});
+      const runGap=researchButton("Calculate documentation gaps",async()=>{
+        const v=++gv;runGap.disabled=true;gdata=[];gfail=[];gout.replaceChildren();gscope=sample.selectedOptions[0].textContent;gtime=new Date().toISOString();
+        try{
+          const areas=(await analysisHistory("AG.LND.TOTL.K2")).get(2022)||new Map();
+          const eligible=[...rankCountries].filter(([id,c])=>sample.value==="all"||Object.hasOwn(profiles,c.name));
+          let done=0;
+          for(const [id,c] of eligible){
+            if(v!==gv)return;
+            gstatus.textContent="Checking "+(++done)+" / "+eligible.length+": "+c.name;
+            const area=areas.get(id),iso=forestCodes.get(c.name);
+            if(!(area>0)||!iso){gfail.push([c.name,"Missing land area or country code"]);continue;}
+            try{
+              const result=await gbifJSON("occurrence/search",{country:iso,limit:0,occurrenceStatus:"PRESENT"});
+              const records=Number(result.count),species=profiles[c.name]?.researchStudies?.length||0;
+              if(!Number.isFinite(records)||records<0){gfail.push([c.name,"Occurrence count unavailable"]);continue;}
+              gdata.push({id,name:c.name,records,species,area,density:records/area,perSpecies:species*10000/area});
+            }catch(e){gfail.push([c.name,"GBIF request failed"]);}
+          }
+          gstatus.textContent=gdata.length+" complete countries; "+gfail.length+" excluded.";gapRender();
+        }catch(e){gstatus.textContent="Source request failed: "+e.message;}finally{if(v===gv)runGap.disabled=false;}
+      });
+      gap.append(sample,weight,weightLabel,runGap,gstatus,gout);
       const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
       const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
       const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
