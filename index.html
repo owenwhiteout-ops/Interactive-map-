@@ -1840,6 +1840,7 @@
           });
 
         svg.call(zoomBehavior);
+        initResearchLab();
 
         // Give a clear status instead of silently failing.
         if (mauritiusFeature) {
@@ -1869,6 +1870,93 @@
         searchMessage.textContent =
           "Map data failed to load. Check your internet connection.";
       }
+    }
+
+
+    function researchSection(id,title,description){
+      const section=document.createElement("section");
+      section.id=id;section.className="rank-box";
+      const h=document.createElement("h2");h.textContent=title;
+      const p=document.createElement("p");p.textContent=description;
+      section.append(h,p);document.getElementById("correlation-explorer").after(section);
+      return section;
+    }
+    function researchSelect(entries){
+      const select=document.createElement("select");
+      for(const [value,label] of entries){const o=document.createElement("option");o.value=value;o.textContent=label;select.append(o);}
+      return select;
+    }
+    function researchButton(label,fn){
+      const b=document.createElement("button");b.type="button";b.textContent=label;b.addEventListener("click",fn);return b;
+    }
+    function initResearchLab(){
+      const panel=researchSection("global-heatmap","Global environmental atlas","Explore reported World Bank observations over time. Grey means missing data.");
+      const metric=researchSelect(Object.entries(corrIndicators));
+      const year=document.createElement("input");year.type="range";year.min=1990;year.max=new Date().getFullYear();year.value=2022;
+      const yearLabel=document.createElement("strong");yearLabel.textContent=year.value;
+      const status=document.createElement("p");status.setAttribute("aria-live","polite");
+      const out=document.createElement("div");let version=0;
+      async function draw(){
+        const v=++version,code=metric.value,y=Number(year.value);yearLabel.textContent=y;status.textContent="Loading observations…";
+        try{
+          const history=await analysisHistory(code);if(v!==version)return;
+          const values=history.get(y)||new Map();out.replaceChildren();
+          if(!values.size){status.textContent="No reported observations in "+y+". Available years: "+coverageYears(history).map(d=>d[0]).join(", ");return;}
+          const extent=d3.extent(values.values());
+          const color=d3.scaleSequential(d3.interpolateYlGnBu).domain(extent[0]===extent[1]?[extent[0]-1,extent[1]+1]:extent);
+          const map=d3.create("svg").attr("viewBox","0 0 900 470").attr("role","img").attr("aria-label",corrIndicators[code]+" in "+y);
+          const proj=d3.geoNaturalEarth1().fitExtent([[8,8],[892,462]],{type:"FeatureCollection",features:countries});
+          const path=d3.geoPath(proj);
+          const byName=new Map([...rankCountries].map(([id,c])=>[c.name,id]));
+          map.selectAll("path").data(countries).join("path").attr("d",path).attr("stroke","#fff").attr("stroke-width",.4)
+            .attr("fill",f=>{const id=byName.get(namesById.get(String(Number(f.id))));return values.has(id)?color(values.get(id)):"#d5d9d6";})
+            .append("title").text(f=>{const n=namesById.get(String(Number(f.id)))||"Unknown";const id=byName.get(n);return n+": "+(values.has(id)?values.get(id).toLocaleString():"No data");});
+          out.append(map.node());
+          const legend=document.createElement("div");legend.style.cssText="height:14px;background:linear-gradient(90deg,#ffffd9,#41b6c4,#081d58);max-width:420px";
+          const labels=document.createElement("p");labels.textContent="Scale: "+extent[0].toLocaleString()+" to "+extent[1].toLocaleString()+" · Grey: missing";
+          out.append(legend,labels);
+          status.textContent=y+" · "+values.size+" reporting countries and territories";
+          exportResearch(out,"atlas-"+code+"-"+y,[["Country","ISO3","Year",code],...[...values].map(([id,val])=>[rankCountries.get(id).name,id,y,val])],"# Environmental atlas\n\n"+corrIndicators[code]+" in "+y+". Source: https://data.worldbank.org/indicator/"+code+"\n\nMissing observations excluded.");
+        }catch(e){if(v===version)status.textContent="Source request failed. Please retry.";}
+      }
+      metric.setAttribute("aria-label","Atlas indicator");year.setAttribute("aria-label","Reporting year");
+      year.addEventListener("input",()=>{yearLabel.textContent=year.value;});year.addEventListener("change",draw);metric.addEventListener("change",draw);
+      panel.append(metric,year,yearLabel,researchButton("Load map",draw),status,out);
+      const lab=researchSection("statistical-laboratory","Statistical laboratory","Compare distributions and rank correlations using same-year complete observations.");
+      const x=researchSelect(Object.entries(corrIndicators)),y=researchSelect(Object.entries(corrIndicators));y.selectedIndex=1;
+      const yr=document.createElement("input");yr.type="number";yr.value=2022;yr.min=1990;yr.max=new Date().getFullYear();
+      const results=document.createElement("div");let labVersion=0;
+      function ranks(a){const sorted=a.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),r=[];for(let i=0;i<sorted.length;){let j=i+1;while(j<sorted.length&&sorted[j].v===sorted[i].v)j++;for(let k=i;k<j;k++)r[sorted[k].i]=(i+1+j)/2;i=j;}return r;}
+      function pearson(a,b){const ma=d3.mean(a),mb=d3.mean(b),aa=d3.sum(a,v=>(v-ma)**2),bb=d3.sum(b,v=>(v-mb)**2);return aa&&bb?d3.sum(a,(v,i)=>(v-ma)*(b[i]-mb))/Math.sqrt(aa*bb):null;}
+      lab.append(x,y,yr,researchButton("Analyze distributions",async()=>{
+        const v=++labVersion,xc=x.value,yc=y.value,reportYear=Number(yr.value);results.textContent="Loading…";
+        try{
+          const [a,b]=await Promise.all([corrFetch(xc,reportYear),corrFetch(yc,reportYear)]);if(v!==labVersion)return;
+          const ids=[...a.keys()].filter(id=>b.has(id));results.replaceChildren();
+          if(ids.length<3){results.textContent="Insufficient paired observations. Use the availability audit to select another year.";return;}
+          const av=ids.map(id=>a.get(id)),bv=ids.map(id=>b.get(id));
+          const p=pearson(av,bv),q=pearson(ranks(av),ranks(bv));
+          simpleTable(results,["Statistic","Value"],[["Matched countries",ids.length],["Pearson r",p?.toFixed(4)??"Undefined"],["Spearman rho",q?.toFixed(4)??"Undefined"]]);
+          for(const [code,values] of [[xc,av],[yc,bv]]){
+            const sorted=[...values].sort((a,b)=>a-b);
+            const h=document.createElement("h3");h.textContent=corrIndicators[code];results.append(h);
+            simpleTable(results,["Minimum","Q1","Median","Q3","Maximum","Mean"],[[sorted[0],d3.quantileSorted(sorted,.25),d3.quantileSorted(sorted,.5),d3.quantileSorted(sorted,.75),sorted.at(-1),d3.mean(sorted)]].map(row=>row.map(n=>n.toLocaleString("en-CA",{maximumFractionDigits:3}))));
+            const bins=d3.bin().thresholds(15)(values);
+            const chart=d3.create("svg").attr("viewBox","0 0 700 230").attr("role","img").attr("aria-label","Histogram of "+corrIndicators[code]);
+            const sx=d3.scaleLinear().domain([bins[0].x0,bins.at(-1).x1]).range([55,680]),sy=d3.scaleLinear().domain([0,d3.max(bins,d=>d.length)]).nice().range([190,15]);
+            chart.selectAll("rect").data(bins).join("rect").attr("x",d=>sx(d.x0)+1).attr("width",d=>Math.max(0,sx(d.x1)-sx(d.x0)-1)).attr("y",d=>sy(d.length)).attr("height",d=>190-sy(d.length)).attr("fill","#347a59").append("title").text(d=>d.length+" observations");
+            chart.append("g").attr("transform","translate(0,190)").call(d3.axisBottom(sx).ticks(6).tickFormat(d3.format("~s")));
+            chart.append("g").attr("transform","translate(55,0)").call(d3.axisLeft(sy).ticks(5));results.append(chart.node());
+          }
+          exportResearch(results,"statistical-lab-"+reportYear,[["ISO3",xc,yc],...ids.map(id=>[id,a.get(id),b.get(id)])],"# Statistical laboratory\n\nYear: "+reportYear+"\nMatched observations: "+ids.length+"\nPearson r: "+p+"\nSpearman rho: "+q+"\n\nUnweighted complete pairs; tied ranks averaged. No causal or significance claim.\nSources: https://data.worldbank.org/indicator/"+xc+" and https://data.worldbank.org/indicator/"+yc);
+        }catch(e){if(v===labVersion)results.textContent="Data request failed.";}
+      }),results);
+      const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
+      const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
+      const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
+      notebook.append(area,researchButton("Save notes",()=>{try{localStorage.setItem("gbro-notebook",area.value);msg.textContent="Saved locally.";}catch(e){msg.textContent="Unable to save; export your notes instead.";}}),researchButton("Export notes",()=>downloadResearchFile("research-notebook.md",area.value,"text/markdown")),msg);
+      const glossary=researchSection("scientific-glossary","Scientific glossary","Definitions and interpretation guidance.");
+      simpleTable(glossary,["Term","Meaning"],[["Endemism","Restriction of a taxon to a defined geographic area."],["Species richness","Number of distinct species in a defined area or sample."],["Occurrence record","Evidence of an organism at a place and time; not a population estimate."],["Pearson correlation","Measure of linear association."],["Spearman correlation","Correlation of ranks; measures monotonic association."],["Missing data","An unavailable observation, not a zero."],["Protected area coverage","Share of a defined area designated as protected; not a measure of management effectiveness."],["Research coverage","Curated entries in this observatory, not all research conducted in a country."]]);
     }
 
     let speciesVersion=0;
