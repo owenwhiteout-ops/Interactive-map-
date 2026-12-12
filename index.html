@@ -2163,6 +2163,47 @@
           exportResearch(to,"ecological-twins-"+id+"-"+year,[["ISO3","Country","Distance",...metrics],...ranked.map(d=>[d.id,rankCountries.get(d.id).name,d.distance,...maps.map(m=>m.get(d.id))])],"# Environmental similarity\n\nReference: "+id+"; year: "+year+"\n\n"+p.textContent+"\n\n"+metrics.map(c=>"https://data.worldbank.org/indicator/"+c).join("\n"));
         }catch(e){if(v===tv)to.textContent="Analysis failed: "+e.message;}
       }),to);
+
+      const evidence=researchSection("evidence-comparison","Scientific Contradiction Tracker","Compare two published quantitative estimates. Differences are not automatically contradictions: assess definitions, geography, dates, methods and uncertainty before interpreting them.");
+      const form=document.createElement("div");form.className="workspace-grid";
+      const fields=[["title","Study title","text"],["source"," DOI or source URL","url"],["year","Publication year","number"],["measure","Measured quantity and definition","text"],["unit","Unit","text"],["region","Geographic scope","text"],["period","Observation period","text"],["method","Sampling / estimation method","text"],["value","Reported estimate","number"],["lower","Lower uncertainty bound (optional)","number"],["upper","Upper uncertainty bound (optional)","number"],["interval","Uncertainty interval type / level (optional)","text"]];
+      const inputs=[];
+      for(const label of ["Estimate A","Estimate B"]){
+        const card=document.createElement("fieldset");card.className="workspace-card";const legend=document.createElement("legend");legend.textContent=label;card.append(legend);
+        const obj={};for(const [key,name,type] of fields){const l=document.createElement("label");l.style.display="block";l.textContent=name;const i=document.createElement("input");i.type=type==="url"?"text":type;i.style.width="100%";if(type==="number")i.step="any";l.append(i);card.append(l);obj[key]=i;}inputs.push(obj);form.append(card);
+      }
+      evidence.append(form);
+      const review=document.createElement("fieldset"),rl=document.createElement("legend");rl.textContent="Comparability review (researcher judgement)";review.append(rl);
+      const criteria=["Same measured quantity and definition","Same units and scale","Equivalent geographic scope","Equivalent observation period","Methods sufficiently comparable"];
+      const assessments=criteria.map(c=>{const l=document.createElement("label");l.style.display="block";l.textContent=c+" ";const sel=researchSelect([["unknown","Not assessed"],["yes","Yes"],["no","No"]]);l.append(sel);review.append(l);return sel;});
+      const notes=document.createElement("textarea");notes.placeholder="Explain methodological differences, potential biases and supporting evidence.";notes.setAttribute("aria-label","Evidence review notes");notes.style.width="100%";review.append(notes);evidence.append(review);
+      const eo=document.createElement("div");eo.setAttribute("aria-live","polite");
+      function readEstimate(obj){return Object.fromEntries(Object.entries(obj).map(([k,v])=>[k,v.value.trim()]));}
+      function sourceURL(v){try{const u=new URL(v.startsWith("10.")?"https://doi.org/"+v:v);return ["https:","http:"].includes(u.protocol)?u.href:null;}catch{return null;}}
+      evidence.append(researchButton("Compare published estimates",()=>{
+        eo.replaceChildren();const [a,b]=inputs.map(readEstimate);
+        for(const x of [a,b]){
+          if(["title","source","year","measure","unit","region","period","method","value"].some(k=>!x[k])||!sourceURL(x.source)||!Number.isInteger(Number(x.year))||Number(x.year)<1000||Number(x.year)>new Date().getFullYear()||!Number.isFinite(Number(x.value))){eo.textContent="Complete both study descriptions with valid publication years, numerical estimates and DOI or HTTP(S) source links.";return;}
+          if(Boolean(x.lower)!==Boolean(x.upper)||(x.lower&&(!x.interval||!Number.isFinite(Number(x.lower))||!Number.isFinite(Number(x.upper))||Number(x.lower)>Number(x.value)||Number(x.upper)<Number(x.value)))){eo.textContent="Supply both valid uncertainty bounds containing the estimate and specify the interval type, or leave both bounds blank.";return;}
+        }
+        const flags=assessments.map(s=>s.value),sameUnit=a.unit.toLowerCase()===b.unit.toLowerCase(),comparable=flags.every(f=>f==="yes")&&sameUnit;
+        const classification=flags.includes("no")||!sameUnit?"Not directly comparable":comparable?"Potentially comparable — requires source verification":"Comparability unresolved";
+        simpleTable(eo,["Evidence field","Estimate A","Estimate B"],fields.map(([k,label])=>[label,a[k]||"Not supplied",b[k]||"Not supplied"]));
+        const result=document.createElement("h3");result.textContent=classification;eo.append(result);
+        const av=Number(a.value),bv=Number(b.value);let summary=classification;
+        if(comparable){
+          const diff=bv-av,relative=av===0?null:100*diff/Math.abs(av);
+          const rows=[["Signed difference (B − A)",diff],["Absolute difference",Math.abs(diff)],["Relative difference vs. |A|",relative===null?"Undefined (zero baseline)":relative.toFixed(2)+"%"]];
+          if(a.lower&&b.lower&&a.interval.toLowerCase()===b.interval.toLowerCase()){const overlap=Math.max(Number(a.lower),Number(b.lower))<=Math.min(Number(a.upper),Number(b.upper));rows.push(["Reported interval overlap",overlap?"Overlap":"No overlap"]);summary+="; interval overlap: "+overlap;}
+          simpleTable(eo,["Comparison","Result"],rows);summary+="; signed difference: "+diff+"; relative difference: "+(relative??"undefined");
+        }
+        for(const x of [a,b]){const link=document.createElement("a");link.href=sourceURL(x.source);link.target="_blank";link.rel="noopener noreferrer";link.textContent="Read source: "+x.title;const p=document.createElement("p");p.append(link);eo.append(p);}
+        const caveat="User-entered evidence, not independently verified. Interval overlap is descriptive, not a significance test. Even comparable estimates may differ through sampling variation or bias. No contradiction is established automatically.";
+        const p=document.createElement("p");p.className="hint";p.textContent=caveat;eo.append(p);
+        exportResearch(eo,"scientific-evidence-comparison",[["Field","Estimate A","Estimate B"],...fields.map(([k,l])=>[l,a[k],b[k]]),...criteria.map((c,i)=>[c,flags[i],""]),["Classification",classification,""],["Review notes",notes.value,""]],"# Scientific evidence comparison\n\n"+summary+"\n\n"+fields.map(([k,l])=>l+": "+a[k]+" | "+b[k]).join("\n")+"\n\n"+criteria.map((c,i)=>c+": "+flags[i]).join("\n")+"\n\nReview notes: "+notes.value+"\n\n"+caveat);
+      }),eo);
+      const storageKey="biodiversity-evidence-draft-v1",saveStatus=document.createElement("p");saveStatus.setAttribute("role","status");
+      evidence.append(researchButton("Save comparison draft",()=>{try{localStorage.setItem(storageKey,JSON.stringify({estimates:inputs.map(readEstimate),flags:assessments.map(s=>s.value),notes:notes.value}));saveStatus.textContent="Draft saved in this browser.";}catch{saveStatus.textContent="Browser storage unavailable.";}}),researchButton("Restore draft",()=>{try{const raw=localStorage.getItem(storageKey);if(!raw){saveStatus.textContent="No saved draft.";return;}const d=JSON.parse(raw);inputs.forEach((obj,i)=>Object.entries(obj).forEach(([k,v])=>v.value=d.estimates[i][k]||""));assessments.forEach((s,i)=>s.value=d.flags[i]||"unknown");notes.value=d.notes||"";eo.replaceChildren();saveStatus.textContent="Draft restored. Run comparison to refresh results.";}catch{saveStatus.textContent="Could not restore draft.";}}),saveStatus);
       const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
       const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
       const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
@@ -2179,7 +2220,7 @@
         {title:"Species",description:"Investigate species occurrence records and distributions.",items:[["species-explorer","Species distribution"]]},
         {title:"Atlas",description:"Explore historical environmental maps and global rankings.",items:[["global-heatmap","Historical atlas"],["global-rankings","Global rankings"]]},
         {title:"Analysis",description:"Run statistical analyses and inspect source coverage.",items:[["correlation-explorer","Correlation explorer"],["statistical-laboratory","Statistical laboratory"],["correlation-matrix","Multiple regression & matrix"],["analysis-coverage","Data availability"]]},
-        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["research-notebook","Research notebook"]]},
+        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["evidence-comparison","Contradiction Tracker"],["research-notebook","Research notebook"]]},
         {title:"Resources",description:"Explore original data sources and scientific definitions.",items:[["data-library","Data library"],["scientific-glossary","Glossary"]]}
       ];
       const heading=document.createElement("div");heading.className="workspace-heading";heading.hidden=true;
