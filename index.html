@@ -253,9 +253,9 @@
 
   <main id="main-content">
     <section class="overview-grid" aria-label="Observatory overview">
-      <article><span class="eyebrow">RESEARCH COVERAGE</span><strong id="overviewProfiles">—</strong><p>Country profiles in the collection</p></article>
-      <article><span class="eyebrow">SCIENTIFIC LITERATURE</span><strong id="overviewStudies">—</strong><p>Studies curated in country profiles</p></article>
-      <article><span class="eyebrow">DATA EXPLORATION</span><strong id="overviewIndicators">—</strong><p>Indicators in the analysis explorer</p></article>
+      <article><span class="eyebrow">RESEARCH COVERAGE</span><strong id="overviewProfiles">—</strong><p>Manually curated country profiles</p></article>
+      <article><span class="eyebrow">SCIENTIFIC LITERATURE</span><strong id="overviewStudies">—</strong><p>Manually curated studies (excludes live search results)</p></article>
+      <article><span class="eyebrow">DATA EXPLORATION</span><strong id="overviewIndicators">—</strong><p>Unique configured environmental and analysis indicators</p></article>
       <article><span class="eyebrow">FEATURED PROFILE</span><strong class="featured-name">Mauritius</strong><p>Island biodiversity and conservation</p><a href="#country-explorer" id="featuredCountry">Explore profile →</a></article>
     </section>
     <div class="section-intro"><span class="eyebrow">01 / GEOGRAPHIC EXPLORATION</span><h2>Discover biodiversity by country</h2></div>
@@ -1511,7 +1511,7 @@
 
     document.getElementById("overviewProfiles").textContent=Object.keys(profiles).length;
     document.getElementById("overviewStudies").textContent=Object.values(profiles).reduce((n,p)=>n+(p.researchStudies?.length||0),0);
-    document.getElementById("overviewIndicators").textContent=Object.keys(corrIndicators).length;
+    document.getElementById("overviewIndicators").textContent=new Set([...countryIndicatorList.map(d=>d[0]),...Object.keys(corrIndicators)]).size;
     document.getElementById("featuredCountry").addEventListener("click",()=>{const feature=countryByName.get("mauritius");if(feature)selectCountry(feature,true);});
     initializeMap();
   </script>
