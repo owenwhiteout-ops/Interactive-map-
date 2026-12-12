@@ -793,7 +793,7 @@
         ["habitat","Habitat & trends",[]],
         ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity","Live biodiversity documentation"]],
         ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts","Standardized biodiversity indicators"]],
-        ["research","Scientific research",["Peer-reviewed research findings","Research focus"]],
+        ["research","Scientific research",["Peer-reviewed research findings","Research focus","Research publication activity"]],
         ["sources","Sources",["Additional research sources"]]
       ];
       const nodes = Array.from(details.children);
@@ -838,12 +838,12 @@
 
     const countryIndicatorCache=new Map();
     const countryIndicatorList=[
-      ["EN.BIR.THRD.NO","Threatened birds","species"],["EN.MAM.THRD.NO","Threatened mammals","species"],["EN.FSH.THRD.NO","Threatened fish","species"],["EN.HPT.THRD.NO","Threatened higher plants","species"],["ER.LND.PTLD.ZS","Terrestrial protected areas","%"],["ER.MRN.PTMR.ZS","Marine protected areas","%"],["AG.LND.AGRI.ZS","Agricultural land","%"],["AG.LND.TOTL.K2","Land area","km²"],["AG.LND.ARBL.ZS","Arable land","%"],["AG.LND.FRST.K2","Forest area","km²"],["AG.LND.FRST.ZS","Forest coverage","%"],["AG.SRF.TOTL.K2","Surface area","km²"],["ER.H2O.INTR.PC","Renewable internal freshwater per capita","m³/person"],["ER.H2O.FWTL.ZS","Freshwater withdrawals relative to internal resources","%"],["AG.CON.FERT.ZS","Fertilizer consumption","kg/ha arable land"],["ER.FSH.PROD.MT","Total fisheries production","tonnes"],["ER.FSH.AQUA.MT","Aquaculture production","tonnes"],["ER.FSH.CAPT.MT","Capture fisheries production","tonnes"],["EN.POP.DNST","Population density","people/km²"],["SP.POP.TOTL","Population","people"],["SP.URB.TOTL.IN.ZS","Urban population","%"],["EG.FEC.RNEW.ZS","Renewable energy consumption","%"],["EN.ATM.PM25.MC.M3","Mean PM2.5 exposure","µg/m³"],["NY.GDP.TOTL.RT.ZS","Natural resource rents","% GDP"],["NY.GDP.PCAP.KD","GDP per capita","constant 2015 US$"],["ER.PTD.TOTL.ZS","Terrestrial and marine protected areas","%"]
+      ["EN.BIR.THRD.NO","Threatened birds","species"],["EN.MAM.THRD.NO","Threatened mammals","species"],["EN.FSH.THRD.NO","Threatened fish","species"],["EN.HPT.THRD.NO","Threatened higher plants","species"],["ER.LND.PTLD.ZS","Terrestrial protected areas","%"],["ER.MRN.PTMR.ZS","Marine protected areas","%"],["AG.LND.AGRI.ZS","Agricultural land","%"],["AG.LND.TOTL.K2","Land area","km²"],["AG.LND.ARBL.ZS","Arable land","%"],["AG.LND.FRST.K2","Forest area","km²"],["AG.LND.FRST.ZS","Forest coverage","%"],["AG.SRF.TOTL.K2","Surface area","km²"],["ER.H2O.INTR.PC","Renewable internal freshwater per capita","m³/person"],["ER.H2O.FWTL.ZS","Freshwater withdrawals relative to internal resources","%"],["AG.CON.FERT.ZS","Fertilizer consumption","kg/ha arable land"],["ER.FSH.PROD.MT","Total fisheries production","tonnes"],["ER.FSH.AQUA.MT","Aquaculture production","tonnes"],["ER.FSH.CAPT.MT","Capture fisheries production","tonnes"],["EN.POP.DNST","Population density","people/km²"],["SP.POP.TOTL","Population","people"],["SP.URB.TOTL.IN.ZS","Urban population","%"],["EG.FEC.RNEW.ZS","Renewable energy consumption","%"],["EN.ATM.PM25.MC.M3","Mean PM2.5 exposure","µg/m³"],["NY.GDP.TOTL.RT.ZS","Natural resource rents","% GDP"],["NY.GDP.PCAP.KD","GDP per capita","constant 2015 US$"],["ER.PTD.TOTL.ZS","Terrestrial and marine protected areas","%"],["AG.LND.CROP.ZS","Permanent cropland","% land"],["AG.LND.IRIG.AG.ZS","Irrigated agricultural land","% agricultural land"],["AG.PRD.FOOD.XD","Food production index","2014–2016=100"],["AG.YLD.CREL.KG","Cereal yield","kg/ha"],["ER.H2O.INTR.K3","Renewable internal freshwater","billion m³"],["ER.H2O.FWTL.K3","Annual freshwater withdrawals","billion m³"],["ER.H2O.FWAG.ZS","Agricultural freshwater withdrawals","% total"],["ER.H2O.FWDM.ZS","Domestic freshwater withdrawals","% total"],["ER.H2O.FWIN.ZS","Industrial freshwater withdrawals","% total"],["SH.H2O.BASW.ZS","Basic drinking water access","% population"],["SH.STA.BASS.ZS","Basic sanitation access","% population"],["EG.ELC.ACCS.ZS","Electricity access","% population"],["EG.ELC.RNEW.ZS","Renewable electricity output","% total"],["EG.USE.COMM.FO.ZS","Fossil fuel energy consumption","% total"],["EG.USE.PCAP.KG.OE","Energy use per capita","kg oil equivalent"],["NY.GDP.FRST.RT.ZS","Forest rents","% GDP"],["NY.GDP.MINR.RT.ZS","Mineral rents","% GDP"],["SP.RUR.TOTL.ZS","Rural population","%"],["SP.POP.GROW","Population growth","% annual"],["GB.XPD.RSDV.GD.ZS","Research and development expenditure","% GDP"],["SP.POP.SCIE.RD.P6","Researchers in R&D","per million people"],["IP.JRN.ARTC.SC","Scientific and technical journal articles","articles"]
     ];
     async function addCountryIndicators(name,details){
       const code=forestCodes.get(name);if(!code)return;
       const heading=document.createElement("h3");heading.className="profile-label";heading.textContent="Standardized biodiversity indicators";
-      const panel=document.createElement("div");panel.textContent="Loading latest available World Bank observations…";details.append(heading,panel);
+      const panel=document.createElement("div");const trigger=document.createElement("button");trigger.type="button";trigger.textContent="Load environmental and socioeconomic statistics";panel.append(trigger);details.append(heading,panel); await new Promise(resolve=>trigger.addEventListener("click",resolve,{once:true}));trigger.disabled=true;panel.textContent="Loading latest available World Bank observations…";
       const load=async ([id,label,unit])=>{
         const key=code+":"+id;if(countryIndicatorCache.has(key))return countryIndicatorCache.get(key);
         try{const response=await fetch("https://api.worldbank.org/v2/country/"+encodeURIComponent(code)+"/indicator/"+id+"?format=json&per_page=100");if(!response.ok)throw Error("HTTP "+response.status);
@@ -890,6 +890,28 @@
         }catch(e){out.textContent="GBIF statistics unavailable. Try again later.";button.disabled=false;}
       });
     }
+    function addPublicationStats(name,details){
+      const code=forestCodes.get(name);if(!code)return;
+      const heading=document.createElement("h3");heading.className="profile-label";heading.textContent="Research publication activity";
+      const panel=document.createElement("div"),button=document.createElement("button"),out=document.createElement("div");button.type="button";button.textContent="Load biodiversity publication statistics";panel.append(button,out);details.append(heading,panel);
+      button.addEventListener("click",async()=>{
+        button.disabled=true;out.textContent="Searching OpenAlex…";
+        try{
+          const end=new Date().getUTCFullYear()-1,start=end-19;
+          const filter="authorships.institutions.country_code:"+code+",from_publication_date:"+start+"-01-01,to_publication_date:"+end+"-12-31,type:article";
+          const params=new URLSearchParams({search:"biodiversity",filter,group_by:"publication_year",per_page:"100"});
+          const response=await fetch("https://api.openalex.org/works?"+params);if(!response.ok)throw Error("HTTP "+response.status);
+          const data=await response.json();if(!Array.isArray(data.group_by))throw Error("Invalid response");
+          const rows=data.group_by.filter(d=>/^\d{4}$/.test(d.key)).sort((a,b)=>Number(a.key)-Number(b.key));
+          out.replaceChildren();const total=document.createElement("p");total.textContent=rows.reduce((n,d)=>n+d.count,0).toLocaleString()+" matching indexed articles in returned year groups ("+start+"–"+end+")";out.append(total);
+          const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of ["Publication year","Matching articles"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+          for(const d of rows){const row=table.insertRow();row.insertCell().textContent=d.key;row.insertCell().textContent=d.count.toLocaleString();}out.append(table);
+          const note=document.createElement("p");note.className="hint";note.textContent="Keyword search: biodiversity; article type; at least one author affiliated with an institution in this country. This measures indexed affiliation-based research activity, not research conducted within the country. International collaborations can count in multiple countries. Missing year groups are not imputed.";out.append(note);
+          const a=document.createElement("a");a.href="https://api.openalex.org/works?"+params;a.textContent="OpenAlex source query";a.target="_blank";a.rel="noopener noreferrer";out.append(a);
+          exportResearch(out,"biodiversity-publications-"+code,[["Country","Publication year","Matching articles"],...rows.map(d=>[name,d.key,d.count])],"# "+name+" — biodiversity publication activity\n\nKeyword-based affiliation counts, not study locations.\n\nSource: "+a.href);
+        }catch(e){out.textContent="OpenAlex statistics unavailable (network or API limits). Try again later.";button.disabled=false;}
+      });
+    }
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -905,6 +927,7 @@
       addForestHistory(name, details);
       addCountryIndicators(name, details);
       addLiveDocumentation(name, details);
+      addPublicationStats(name,details);
 
       if (profile) {
         const addLabel = (label) => {
