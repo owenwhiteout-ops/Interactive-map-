@@ -1951,6 +1951,78 @@
           exportResearch(results,"statistical-lab-"+reportYear,[["ISO3",xc,yc],...ids.map(id=>[id,a.get(id),b.get(id)])],"# Statistical laboratory\n\nYear: "+reportYear+"\nMatched observations: "+ids.length+"\nPearson r: "+p+"\nSpearman rho: "+q+"\n\nUnweighted complete pairs; tied ranks averaged. No causal or significance claim.\nSources: https://data.worldbank.org/indicator/"+xc+" and https://data.worldbank.org/indicator/"+yc);
         }catch(e){if(v===labVersion)results.textContent="Data request failed.";}
       }),results);
+
+      const matrix=researchSection("correlation-matrix","Correlation matrix and multiple regression","Select three to six indicators. All calculations use the same complete-country sample and reporting year.");
+      const choices=document.createElement("div");
+      const checks=[];
+      for(const [code,label] of Object.entries(corrIndicators)){
+        const l=document.createElement("label");l.style.display="block";
+        const c=document.createElement("input");c.type="checkbox";c.value=code;c.checked=["AG.LND.FRST.ZS","NY.GDP.PCAP.KD","EN.POP.DNST"].includes(code);
+        l.append(c,document.createTextNode(" "+label));choices.append(l);checks.push(c);
+      }
+      const dependent=researchSelect(Object.entries(corrIndicators));dependent.value="AG.LND.FRST.ZS";dependent.setAttribute("aria-label","Regression outcome");
+      const myear=document.createElement("input");myear.type="number";myear.min=1990;myear.max=new Date().getFullYear();myear.value=2022;myear.setAttribute("aria-label","Reporting year");
+      const mout=document.createElement("div");let mv=0;
+      function solveOLS(columns,target){
+        // Modified Gram-Schmidt QR on standardized predictors, with intercept.
+        const n=target.length,k=columns.length,means=columns.map(c=>d3.mean(c)),scales=columns.map((c,i)=>Math.sqrt(d3.mean(c,v=>(v-means[i])**2)));
+        if(scales.some(v=>!v))throw Error("Constant predictor");
+        const design=[Array(n).fill(1),...columns.map((c,i)=>c.map(v=>(v-means[i])/scales[i]))];
+        const Q=[],R=Array.from({length:k+1},()=>Array(k+1).fill(0));
+        for(let j=0;j<=k;j++){
+          let v=design[j].slice();
+          for(let i=0;i<j;i++){R[i][j]=d3.sum(v,(z,t)=>z*Q[i][t]);v=v.map((z,t)=>z-R[i][j]*Q[i][t]);}
+          R[j][j]=Math.sqrt(d3.sum(v,z=>z*z));
+          if(R[j][j]<1e-9*Math.sqrt(n))throw Error("Collinear predictors");
+          Q.push(v.map(z=>z/R[j][j]));
+        }
+        const b=Q.map(q=>d3.sum(q,(z,t)=>z*target[t]));
+        for(let i=k;i>=0;i--){for(let j=i+1;j<=k;j++)b[i]-=R[i][j]*b[j];b[i]/=R[i][i];}
+        const slopes=b.slice(1).map((v,i)=>v/scales[i]),intercept=b[0]-d3.sum(slopes,(v,i)=>v*means[i]);
+        const fitted=target.map((_,t)=>intercept+d3.sum(slopes,(v,i)=>v*columns[i][t]));
+        const mean=d3.mean(target),sst=d3.sum(target,v=>(v-mean)**2),sse=d3.sum(target,(v,t)=>(v-fitted[t])**2);
+        const r2=sst?1-sse/sst:null;
+        return {slopes,intercept,r2,adjusted:r2===null?null:1-(1-r2)*(n-1)/(n-k-1),rmse:Math.sqrt(sse/n),fitted};
+      }
+      matrix.append(choices,document.createTextNode("Outcome: "),dependent,myear,researchButton("Run multivariate analysis",async()=>{
+        const v=++mv,codes=checks.filter(c=>c.checked).map(c=>c.value),outcome=dependent.value,year=Number(myear.value);
+        mout.replaceChildren();
+        if(codes.length<3||codes.length>6||!codes.includes(outcome)||!Number.isInteger(year)||year<1990||year>new Date().getFullYear()){mout.textContent="Select 3–6 indicators, including the outcome, and a valid year.";return;}
+        mout.textContent="Matching observations…";
+        try{
+          const maps=await Promise.all(codes.map(c=>corrFetch(c,year)));if(v!==mv)return;
+          const ids=[...maps[0].keys()].filter(id=>maps.every(m=>m.has(id)));
+          mout.replaceChildren();
+          if(ids.length<=codes.length){mout.textContent="Insufficient complete observations. Try a different year or fewer indicators.";return;}
+          const cols=maps.map(m=>ids.map(id=>m.get(id)));
+          const note=document.createElement("p");note.textContent=ids.length+" complete observations; "+(rankCountries.size-ids.length)+" excluded. Pearson matrix uses one common sample.";mout.append(note);
+          const table=document.createElement("table");table.className="compare-table";
+          const head=table.insertRow();for(const label of ["Indicator",...codes]){const th=document.createElement("th");th.textContent=label;head.append(th);}
+          for(let i=0;i<codes.length;i++){const row=table.insertRow();row.insertCell().textContent=corrIndicators[codes[i]];for(let j=0;j<codes.length;j++){const val=pearson(cols[i],cols[j]),cell=row.insertCell();cell.textContent=val===null?"—":val.toFixed(3);if(val!==null){cell.style.background=d3.interpolateRdBu((val+1)/2);cell.style.color=Math.abs(val)>.65?"white":"#172b20";}}}mout.append(table);
+          for(let i=0;i<codes.length;i++){
+            const sorted=cols[i].slice().sort((a,b)=>a-b),q1=d3.quantileSorted(sorted,.25),med=d3.quantileSorted(sorted,.5),q3=d3.quantileSorted(sorted,.75),iqr=q3-q1;
+            const low=sorted.find(z=>z>=q1-1.5*iqr),high=sorted.filter(z=>z<=q3+1.5*iqr).at(-1);
+            const extent=d3.extent(sorted),sx=d3.scaleLinear().domain(extent[0]===extent[1]?[extent[0]-1,extent[1]+1]:extent).nice().range([45,680]);
+            const h=document.createElement("h3");h.textContent=corrIndicators[codes[i]];mout.append(h);
+            const chart=d3.create("svg").attr("viewBox","0 0 720 100").attr("role","img").attr("aria-label","Box plot: "+corrIndicators[codes[i]]);
+            chart.append("line").attr("x1",sx(low)).attr("x2",sx(high)).attr("y1",35).attr("y2",35).attr("stroke","#355c49");
+            for(const z of [low,high])chart.append("line").attr("x1",sx(z)).attr("x2",sx(z)).attr("y1",23).attr("y2",47).attr("stroke","#355c49");
+            chart.append("rect").attr("x",sx(q1)).attr("width",Math.max(1,sx(q3)-sx(q1))).attr("y",20).attr("height",30).attr("fill","#b5d5c0").attr("stroke","#355c49");
+            chart.append("line").attr("x1",sx(med)).attr("x2",sx(med)).attr("y1",20).attr("y2",50).attr("stroke","#173c2a").attr("stroke-width",2);
+            chart.selectAll("circle").data(sorted.filter(z=>z<low||z>high)).join("circle").attr("cx",sx).attr("cy",35).attr("r",2.5).attr("fill","#a36b35");
+            chart.append("g").attr("transform","translate(0,65)").call(d3.axisBottom(sx).ticks(6).tickFormat(d3.format("~s")));mout.append(chart.node());
+          }
+          const oi=codes.indexOf(outcome),predictors=codes.filter(c=>c!==outcome);let report="Complete sample: "+ids.length+"; year: "+year+".";
+          try{
+            const fit=solveOLS(cols.filter((_,i)=>i!==oi),cols[oi]);
+            simpleTable(mout,["Regression metric","Value"],[["Outcome",corrIndicators[outcome]],["Intercept",fit.intercept],["R²",fit.r2],["Adjusted R²",fit.adjusted],["In-sample RMSE",fit.rmse]]);
+            simpleTable(mout,["Predictor","Coefficient (original units)"],predictors.map((c,i)=>[corrIndicators[c],fit.slopes[i]]));
+            report+=" Regression outcome: "+outcome+"; coefficients: "+JSON.stringify(predictors.map((c,i)=>[c,fit.slopes[i]]))+"; intercept: "+fit.intercept+"; R²: "+fit.r2+"; adjusted R²: "+fit.adjusted+"; RMSE: "+fit.rmse+".";
+          }catch(e){const p=document.createElement("p");p.textContent="Regression unavailable: "+e.message;mout.append(p);report+=" Regression unavailable: "+e.message;}
+          const caveat=document.createElement("p");caveat.className="hint";caveat.textContent="Exploratory, unweighted ordinary least squares; no causal inference, significance tests or out-of-sample validation. Box plots use 1.5 IQR whiskers; outliers are retained.";mout.append(caveat);
+          exportResearch(mout,"multivariate-"+year,[["ISO3","Country",...codes],...ids.map(id=>[id,rankCountries.get(id).name,...maps.map(m=>m.get(id))])],"# Multivariate analysis\n\n"+report+"\n\n"+caveat.textContent+"\n\nSources:\n"+codes.map(c=>"https://data.worldbank.org/indicator/"+c).join("\n"));
+        }catch(e){if(v===mv)mout.textContent="Analysis failed: "+e.message;}
+      }),mout);
       const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
       const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
       const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
