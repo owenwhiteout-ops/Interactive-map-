@@ -288,7 +288,7 @@
       <h2>Global environmental rankings</h2>
       <p class="hint">Compare countries and territories using a single reporting year. Missing observations are excluded, not treated as zero.</p>
       <div class="compare-controls">
-        <label>Indicator<select id="rankMetric"><option value="AG.LND.FRST.ZS">Forest area (% of land)</option><option value="AG.LND.FRST.K2">Forest area (km²)</option><option value="ER.LND.PTLD.ZS">Terrestrial protected areas (% of land)</option></select></label>
+        <label>Indicator<select id="rankMetric"><option value="AG.LND.FRST.ZS">Forest area (% of land)</option><option value="AG.LND.FRST.K2">Forest area (km²)</option><option value="ER.LND.PTLD.ZS">Terrestrial protected areas (% of land)</option><option value="EN.BIR.THRD.NO">Threatened bird species (count)</option><option value="EN.MAM.THRD.NO">Threatened mammal species (count)</option><option value="EN.FSH.THRD.NO">Threatened fish species (count)</option><option value="EN.HPT.THRD.NO">Threatened higher plant species (count)</option><option value="ER.MRN.PTMR.ZS">Marine protected areas (% of territorial waters)</option></select></label>
         <label>Reporting year<input id="rankYear" type="number" min="1990" max="2100" value="2022"></label>
         <label>Region<select id="rankRegion"><option value="">All regions</option></select></label>
         <label>Find country<input id="rankSearch" type="search" placeholder="Country name"></label>
@@ -309,6 +309,22 @@
       </div>
       <p id="corrStatus" class="hint" role="status">Loading country options…</p>
       <div id="corrResults"></div>
+    </section>
+    <section class="rank-box" id="species-explorer">
+      <h2>Species distribution explorer</h2>
+      <p class="hint">Search a scientific binomial to explore GBIF presence records by country and year.</p>
+      <div class="compare-controls"><label>Scientific name<input id="speciesQuery" value="Falco punctatus" placeholder="e.g. Falco punctatus"></label><button id="speciesRun" type="button">Explore species</button></div>
+      <p id="speciesStatus" role="status" class="hint"></p><div id="speciesResults"></div>
+    </section>
+    <section class="rank-box" id="data-library"><h2>Scientific data library</h2><p class="hint">External research resources; links do not imply that all their datasets have been imported.</p>
+      <p><a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a> — occurrence records and taxonomy</p>
+      <p><a href="https://www.iucnredlist.org/" target="_blank" rel="noopener">IUCN Red List</a> — extinction risk assessments</p>
+      <p><a href="https://obis.org/" target="_blank" rel="noopener">Ocean Biodiversity Information System</a> — marine occurrence records</p>
+      <p><a href="https://www.protectedplanet.net/" target="_blank" rel="noopener">Protected Planet</a> — protected and conserved areas</p>
+      <p><a href="https://www.catalogueoflife.org/" target="_blank" rel="noopener">Catalogue of Life</a> — taxonomic checklist</p>
+      <p><a href="https://www.globalforestwatch.org/" target="_blank" rel="noopener">Global Forest Watch</a> — forest monitoring</p>
+      <p><a href="https://www.cbd.int/" target="_blank" rel="noopener">Convention on Biological Diversity</a> — national biodiversity strategies</p>
+      <p><a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> — scholarly literature metadata</p>
     </section>
     <p class="hint">
       Geographic boundaries: Natural Earth data distributed through World Atlas.
@@ -594,6 +610,11 @@
     }
 
     const corrIndicators={
+"EN.BIR.THRD.NO":"Threatened bird species (count)",
+"EN.MAM.THRD.NO":"Threatened mammal species (count)",
+"EN.FSH.THRD.NO":"Threatened fish species (count)",
+"EN.HPT.THRD.NO":"Threatened higher plant species (count)",
+"ER.MRN.PTMR.ZS":"Marine protected areas (% of territorial waters)",
       "NY.GDP.PCAP.KD":"GDP per capita (constant 2015 US$)",
       "EN.POP.DNST":"Population density (people/km² of land)",
       "AG.LND.FRST.ZS":"Forest area (% of land)",
@@ -957,6 +978,8 @@
         }
       }
 
+      const countryCode=forestCodes.get(name);
+      if(countryCode){const label=document.createElement("h3");label.className="profile-label";label.textContent="Additional research sources";details.append(label);for(const [title,url] of [["GBIF country records","https://www.gbif.org/country/"+countryCode+"/summary"],["World Bank country indicators","https://data.worldbank.org/country/"+countryCode.toLowerCase()],["CBD country profile","https://www.cbd.int/countries/?country="+countryCode.toLowerCase()]]){const p=document.createElement("p"),a=document.createElement("a");a.href=url;a.textContent=title;a.target="_blank";a.rel="noopener noreferrer";p.append(a);details.append(p);}}
       organizeProfile(details);
       document.getElementById("data-note").textContent =
         profile
@@ -1248,6 +1271,52 @@
           "Map data failed to load. Check your internet connection.";
       }
     }
+
+    let speciesVersion=0;
+    async function gbifJSON(path,params){
+      const response=await fetch("https://api.gbif.org/v1/"+path+"?"+new URLSearchParams(params));
+      if(!response.ok)throw Error("GBIF request failed ("+response.status+")");
+      return response.json();
+    }
+    async function exploreSpecies(){
+      const version=++speciesVersion,out=document.getElementById("speciesResults"),status=document.getElementById("speciesStatus"),name=document.getElementById("speciesQuery").value.trim();
+      out.replaceChildren();if(!name){status.textContent="Enter a scientific name.";return;}
+      status.textContent="Matching taxonomy and retrieving occurrence summaries…";
+      try{
+        const match=await gbifJSON("species/match",{name,strict:"true"});
+        if(version!==speciesVersion)return;
+        if(!match.usageKey||match.rank!=="SPECIES"||match.matchType!=="EXACT"){status.textContent="No exact species match. Try a scientific binomial.";return;}
+        const key=match.acceptedUsageKey||match.usageKey;
+        const params=new URLSearchParams({taxonKey:key,limit:"0",occurrenceStatus:"PRESENT",facetLimit:"300"});params.append("facet","country");params.append("facet","year");
+        const response=await fetch("https://api.gbif.org/v1/occurrence/search?"+params);
+        if(!response.ok)throw Error("Occurrence request failed");
+        const data=await response.json();if(version!==speciesVersion)return;
+        status.textContent=(match.scientificName||name)+" · "+Number(data.count||0).toLocaleString()+" indexed presence records";
+        const taxonomy=document.createElement("p");taxonomy.textContent=[match.kingdom,match.phylum,match.class,match.order,match.family,match.genus].filter(Boolean).join(" › ");out.append(taxonomy);
+        const facets=field=>(data.facets||[]).find(f=>f.field.toUpperCase()===field)?.counts||[];
+        const countryRows=facets("COUNTRY"),yearRows=facets("YEAR").filter(d=>/^\d{4}$/.test(d.name)).sort((a,b)=>Number(a.name)-Number(b.name));
+        const byCode=new Map(countryRows.map(d=>[d.name,d.count]));
+        if(typeof countries!=="undefined"&&countries.length){
+          const chart=document.createElement("div");chart.className="corr-chart";
+          const svg=d3.create("svg").attr("viewBox","0 0 820 430").attr("role","img").attr("aria-label","Country-level GBIF presence record distribution");
+          const projection=d3.geoNaturalEarth1().fitExtent([[8,8],[812,422]],{type:"FeatureCollection",features:countries});
+          const color=d3.scaleSequentialLog(d3.interpolateGreens).domain([1,Math.max(2,...countryRows.map(d=>d.count))]);
+          svg.selectAll("path").data(countries).join("path").attr("d",d3.geoPath(projection)).attr("stroke","#fff").attr("fill",d=>{const n=namesById.get(String(Number(d.id))),v=byCode.get(forestCodes.get(n));return v?color(v):"#e5e9e5";}).append("title").text(d=>{const n=namesById.get(String(Number(d.id)));return (n||"Unknown")+": "+(byCode.get(forestCodes.get(n))?.toLocaleString()||"No reported country bucket");});
+          chart.append(svg.node());out.append(chart);
+        }
+        const note=document.createElement("p");note.className="hint";note.textContent="Country-level shading uses logarithmic record counts, not abundance or native range. Records may include historical, captive or introduced occurrences; missing countries do not establish absence. Facets omit records without country/year and may be truncated. Exact coordinates are not displayed.";out.append(note);
+        for(const [label,items] of [["Country records",countryRows],["Annual records",yearRows]]){
+          const section=document.createElement("details");const title=document.createElement("summary");title.textContent=label+" ("+items.length+")";section.append(title);
+          const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const v of [label,"Presence records"]){const th=document.createElement("th");th.textContent=v;head.append(th);}
+          for(const d of items){const row=table.insertRow();row.insertCell().textContent=d.name;row.insertCell().textContent=d.count.toLocaleString();}section.append(table);out.append(section);
+        }
+        if(yearRows.length){const chart=document.createElement("div");chart.className="corr-chart";const svg=d3.create("svg").attr("viewBox","0 0 720 250").attr("role","img").attr("aria-label","Annual indexed presence records");const x=d3.scaleBand().domain(yearRows.map(d=>d.name)).range([60,705]).padding(.15),y=d3.scaleLinear().domain([0,d3.max(yearRows,d=>d.count)||1]).nice().range([210,12]);svg.append("g").attr("transform","translate(60,0)").call(d3.axisLeft(y).ticks(5));svg.append("g").attr("transform","translate(0,210)").call(d3.axisBottom(x).tickValues(x.domain().filter((d,i)=>i%Math.max(1,Math.ceil(yearRows.length/8))===0)));svg.selectAll("rect").data(yearRows).join("rect").attr("x",d=>x(d.name)).attr("y",d=>y(d.count)).attr("width",x.bandwidth()).attr("height",d=>210-y(d.count)).attr("fill","#347a59").append("title").text(d=>d.name+": "+d.count);chart.append(svg.node());out.append(chart);}
+        const link=document.createElement("a");link.href="https://www.gbif.org/species/"+key;link.target="_blank";link.rel="noopener noreferrer";link.textContent="GBIF species profile and original records";out.append(link);
+        exportResearch(out,"gbif-species-"+key,[["Taxon key","Facet","Value","Record count"],...countryRows.map(d=>[key,"country",d.name,d.count]),...yearRows.map(d=>[key,"year",d.name,d.count])],"# GBIF occurrence summary\n\nTaxon: "+match.scientificName+" ("+key+")\n\nIndexed presence records: "+data.count+"\n\nCountry and year facets, limited to returned buckets. Not population estimates or a complete occurrence download. For research citation and record-level downloads use GBIF.\n\nhttps://www.gbif.org/species/"+key);
+      }catch(e){if(version===speciesVersion)status.textContent="GBIF data could not be loaded. Check the scientific name or try again later.";}
+    }
+    document.getElementById("speciesRun").addEventListener("click",exploreSpecies);
+    document.getElementById("speciesQuery").addEventListener("keydown",e=>{if(e.key==="Enter")exploreSpecies();});
 
     initializeMap();
   </script>
