@@ -248,6 +248,12 @@
     .workspace-card span{display:block;color:#52665a;font-size:.95rem}
     .workspace-card:hover,.workspace-tabs a:hover{border-color:#347a59}
     @media(max-width:700px){#workspace-nav{display:flex;flex-wrap:wrap;gap:5px}.workspace-tabs a{font-size:.9rem}.workspace-grid{grid-template-columns:1fr}}
+        :focus-visible{outline:3px solid #a36b35;outline-offset:3px}
+    .rank-box svg,.compare-box svg{max-width:100%;height:auto}
+    .rank-box,.compare-box{min-width:0;overflow-wrap:anywhere}
+    .compare-table{font-variant-numeric:tabular-nums}
+    #main-content>input[type="search"]{width:min(100%,560px);margin:16px 0;padding:12px}
+    @media print{.site-nav,.workspace-tabs,button,.site-footer{display:none!important}.rank-box,.compare-box{box-shadow:none;border:0}}
     </style>
 </head>
 
@@ -1612,6 +1618,11 @@
       });
 
       showCountry(name);
+      const profileDetails=document.getElementById("country-details");
+      const actions=document.createElement("div");actions.className="workspace-tabs";
+      const compare=document.createElement("a");compare.href="#country-comparison";compare.textContent="Compare this country";compare.addEventListener("click",()=>{const select=document.getElementById("compareA");if([...select.options].some(o=>o.value===name))select.value=name;});
+      const literature=document.createElement("a");literature.href="#literature-explorer";literature.textContent="Find scientific literature";literature.addEventListener("click",()=>{const select=document.getElementById("litCountry");if([...select.options].some(o=>o.value===name))select.value=name;});
+      actions.append(compare,literature);profileDetails.prepend(actions);
 
       searchInput.value = name;
       searchMessage.textContent = "Selected " + name + ".";
@@ -2053,7 +2064,7 @@
         const a=ranks(gdata.map(d=>d.density)),b=ranks(gdata.map(d=>d.perSpecies));
         const rows=gdata.map((d,i)=>({...d,da:100*(n-a[i])/(n-1),db:100*(n-b[i])/(n-1)})).map(d=>({...d,score:w*d.da+(1-w)*d.db})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
         const baseline=gdata.map((d,i)=>({name:d.name,score:(100*(n-a[i])/(n-1)+100*(n-b[i])/(n-1))/2})).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
-        const baseRank=new Map(baseline.map((d,i)=>[d.name,i+1]));
+        const baseRank=new Map();baseline.forEach((d,i)=>baseRank.set(d.name,i&&d.score===baseline[i-1].score?baseRank.get(baseline[i-1].name):i+1));
         const fmt=v=>Number(v).toLocaleString("en-CA",{maximumFractionDigits:3});
         simpleTable(gout,["Country","Records","Curated studies","Land km²","Records/km²","Studies/10,000 km²","Gap score","Equal-weight rank"],rows.map(d=>[d.name,fmt(d.records),fmt(d.species),fmt(d.area),fmt(d.density),fmt(d.perSpecies),d.score.toFixed(1),baseRank.get(d.name)]));
         const byName=new Map(rows.map(d=>[d.name,d.score]));
@@ -2079,7 +2090,7 @@
             if(!(area>0)||!iso){gfail.push([c.name,"Missing land area or country code"]);continue;}
             try{
               const result=await gbifJSON("occurrence/search",{country:iso,limit:0,occurrenceStatus:"PRESENT"});
-              const records=Number(result.count),species=profiles[c.name]?.researchStudies?.length||0;
+              const records=typeof result.count==="number"?result.count:NaN,species=profiles[c.name]?.researchStudies?.length||0;
               if(!Number.isFinite(records)||records<0){gfail.push([c.name,"Occurrence count unavailable"]);continue;}
               gdata.push({id,name:c.name,records,species,area,density:records/area,perSpecies:species*10000/area});
             }catch(e){gfail.push([c.name,"GBIF request failed"]);}
@@ -2111,10 +2122,14 @@
       const h=document.createElement("h1"),p=document.createElement("p"),tabs=document.createElement("nav");tabs.className="workspace-tabs";tabs.setAttribute("aria-label","Section navigation");heading.append(h,p,tabs);main.prepend(heading);
       const grid=document.createElement("div");grid.className="workspace-grid";overview.after(grid);
       for(const group of groups){const a=document.createElement("a");a.className="workspace-card";a.href="#"+group.items[0][0];const title=document.createElement("strong"),desc=document.createElement("span");title.textContent=group.title+" →";desc.textContent=group.description;a.append(title,desc);grid.append(a);}
+      const finder=document.createElement("input");finder.type="search";finder.placeholder="Find a research tool…";finder.setAttribute("aria-label","Find a research tool");
+      const matches=document.createElement("div");matches.className="workspace-tabs";
+      overview.after(finder,matches);
+      finder.addEventListener("input",()=>{matches.replaceChildren();const q=finder.value.trim().toLowerCase();if(!q)return;for(const g of groups)for(const [id,label] of g.items){if(!(g.title+" "+label+" "+g.description).toLowerCase().includes(q))continue;const a=document.createElement("a");a.href="#"+id;a.textContent=label;matches.append(a);}if(!matches.children.length)matches.textContent="No matching tools.";});
       const pages=new Map(groups.flatMap(g=>g.items.map(([id,label])=>[id,{group:g,label,node:document.getElementById(id)}])).filter(([,v])=>v.node));
       function route(){
-        const id=location.hash.slice(1)||"overview",page=pages.get(id),home=!page;
-        hero.hidden=!home;overview.hidden=!home;grid.hidden=!home;heading.hidden=home;
+        const id=location.hash.slice(1)||"overview";if(id==="main-content"){main.setAttribute("tabindex","-1");main.focus();return;}const page=pages.get(id),home=!page;
+        hero.hidden=!home;overview.hidden=!home;grid.hidden=!home;finder.hidden=!home;matches.hidden=!home;heading.hidden=home;
         if(intro)intro.hidden=true;
         for(const [key,value] of pages)value.node.hidden=key!==id;
         for(const a of document.querySelectorAll("#workspace-nav a")){const key=a.hash.slice(1);const active=home?key==="overview":page.group.items.some(([k])=>k===key);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
@@ -2127,7 +2142,7 @@
 
     let speciesVersion=0;
     async function gbifJSON(path,params){
-      const response=await fetch("https://api.gbif.org/v1/"+path+"?"+new URLSearchParams(params));
+      const response=await fetch("https://api.gbif.org/v1/"+path+"?"+new URLSearchParams(params),{signal:AbortSignal.timeout(25000)});
       if(!response.ok)throw Error("GBIF request failed ("+response.status+")");
       return response.json();
     }
