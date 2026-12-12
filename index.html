@@ -2204,6 +2204,58 @@
       }),eo);
       const storageKey="biodiversity-evidence-draft-v1",saveStatus=document.createElement("p");saveStatus.setAttribute("role","status");
       evidence.append(researchButton("Save comparison draft",()=>{try{localStorage.setItem(storageKey,JSON.stringify({estimates:inputs.map(readEstimate),flags:assessments.map(s=>s.value),notes:notes.value}));saveStatus.textContent="Draft saved in this browser.";}catch{saveStatus.textContent="Browser storage unavailable.";}}),researchButton("Restore draft",()=>{try{const raw=localStorage.getItem(storageKey);if(!raw){saveStatus.textContent="No saved draft.";return;}const d=JSON.parse(raw);inputs.forEach((obj,i)=>Object.entries(obj).forEach(([k,v])=>v.value=d.estimates[i][k]||""));assessments.forEach((s,i)=>s.value=d.flags[i]||"unknown");notes.value=d.notes||"";eo.replaceChildren();saveStatus.textContent="Draft restored. Run comparison to refresh results.";}catch{saveStatus.textContent="Could not restore draft.";}}),saveStatus);
+
+      const time=researchSection("biodiversity-time-machine","Biodiversity Time Machine","Reconstruct historical recording activity using occurrence years in today's GBIF index. This is not a reconstruction of past population sizes or the database as it existed in the past.");
+      const timeCountry=researchSelect([...forestCodes.keys()].sort().map(n=>[n,n]));timeCountry.value="Mauritius";
+      const timeGroups=[["All taxa",""],["Animals","1"],["Plants","6"],["Fungi","5"]];
+      const timeGroup=researchSelect(timeGroups.map(([label,key])=>[key,label]));
+      const startYear=document.createElement("input"),endYear=document.createElement("input");
+      for(const [input,label,value] of [[startYear,"First occurrence year",1900],[endYear,"Last occurrence year",new Date().getFullYear()-1]]){input.type="number";input.min=1600;input.max=new Date().getFullYear();input.value=value;input.setAttribute("aria-label",label);}
+      const controls=document.createElement("div");controls.className="compare-controls";
+      for(const [label,input] of [["Country",timeCountry],["Taxonomic group",timeGroup],["From year",startYear],["To year",endYear]]){const l=document.createElement("label");l.textContent=label;l.append(input);controls.append(l);}
+      const ts=document.createElement("p"),tout=document.createElement("div");ts.setAttribute("role","status");let tversion=0;
+      const runTime=researchButton("Reconstruct recording history",async()=>{
+        const v=++tversion,name=timeCountry.value,iso=forestCodes.get(name),group=timeGroup.value,first=Number(startYear.value),last=Number(endYear.value);
+        tout.replaceChildren();
+        if(!iso||!Number.isInteger(first)||!Number.isInteger(last)||first<1600||last>new Date().getFullYear()||first>last){ts.textContent="Select a country and valid year range.";return;}
+        ts.textContent="Retrieving historical occurrence-year facets…";
+        try{
+          const params={country:iso,occurrenceStatus:"PRESENT",limit:0,year:first+","+last,facet:"year",facetLimit:last-first+1};
+          if(group)params.taxonKey=group;
+          const data=await gbifJSON("occurrence/search",params);if(v!==tversion)return;
+          if(typeof data.count!=="number"||!Number.isFinite(data.count))throw Error("Invalid count");
+          const facet=data.facets?.find(f=>f.field.toUpperCase()==="YEAR");
+          if(!facet&&data.count>0)throw Error("Year facet unavailable");
+          const counts=new Map((facet?.counts||[]).filter(d=>/^\d{4}$/.test(d.name)&&Number.isFinite(d.count)).map(d=>[Number(d.name),d.count]));
+          const sum=d3.sum([...counts.values()]),complete=sum===data.count;
+          const annual=Array.from({length:last-first+1},(_,i)=>({year:first+i,count:counts.get(first+i)??(complete?0:null)}));
+          let cumulative=0;for(const d of annual){if(d.count===null){d.cumulative=null;}else{cumulative+=d.count;d.cumulative=cumulative;}}
+          const groupLabel=timeGroup.selectedOptions[0].textContent;
+          ts.textContent=name+" · "+groupLabel+" · "+data.count.toLocaleString()+" records dated "+first+"–"+last;
+          const note=document.createElement("p");note.className="hint";note.textContent="Returned year buckets account for "+sum.toLocaleString()+" of "+data.count.toLocaleString()+" matching records. "+(complete?"Unreturned years are shown as zero within this query.":"Unreturned years are unknown, not zero; cumulative values are lower bounds.")+" Undated records are excluded by the year filter.";tout.append(note);
+          const slider=document.createElement("input");slider.type="range";slider.min=first;slider.max=last;slider.value=last;slider.setAttribute("aria-label","Explore history through year");
+          const label=document.createElement("p"),chart=document.createElement("div"),play=researchButton("Play timeline",()=>{});
+          let timer=null;function stop(){if(timer!==null)clearInterval(timer);timer=null;play.textContent="Play timeline";}
+          function draw(){
+            const year=Number(slider.value),subset=annual.filter(d=>d.year<=year),current=subset.at(-1);
+            label.textContent="Through "+year+": "+d3.sum(subset,d=>d.count??0).toLocaleString()+" returned records; "+year+" alone: "+(current.count===null?"Unknown":current.count.toLocaleString());
+            chart.replaceChildren();const svg=d3.create("svg").attr("viewBox","0 0 800 280").attr("role","img").attr("aria-label","Historical annual occurrence records");
+            const x=d3.scaleLinear().domain([first-.5,last+.5]).range([65,785]),y=d3.scaleLinear().domain([0,Math.max(1,d3.max(annual,d=>d.count)||0)]).nice().range([235,15]);
+            svg.append("g").attr("transform","translate(65,0)").call(d3.axisLeft(y).ticks(5).tickFormat(d3.format("~s")));
+            svg.append("g").attr("transform","translate(0,235)").call(d3.axisBottom(x).ticks(8).tickFormat(d3.format("d")));
+            svg.selectAll("rect").data(subset.filter(d=>d.count!==null)).join("rect").attr("x",d=>x(d.year-.45)).attr("width",Math.max(.5,x(first+.45)-x(first-.45))).attr("y",d=>y(d.count)).attr("height",d=>235-y(d.count)).attr("fill","#347a59").append("title").text(d=>d.year+": "+d.count.toLocaleString());
+            chart.append(svg.node());
+          }
+          slider.addEventListener("input",()=>{stop();draw();});
+          play.addEventListener("click",()=>{if(timer!==null){stop();return;}slider.value=first;draw();play.textContent="Pause timeline";timer=setInterval(()=>{if(v!==tversion||!tout.isConnected||Number(slider.value)>=last){stop();return;}slider.value=Number(slider.value)+1;draw();},180);});
+          tout.append(slider,play,label,chart);draw();
+          const decades=d3.rollups(annual,rows=>({count:d3.sum(rows,d=>d.count??0),unknown:rows.filter(d=>d.count===null).length,years:rows.length}),d=>Math.floor(d.year/10)*10).sort((a,b)=>a[0]-b[0]);
+          simpleTable(tout,["Decade","Returned records","Years covered by query","Unknown years"],decades.map(([d,x])=>[d+"s",x.count.toLocaleString(),x.years,x.unknown]));
+          const caveat="Historical records may have been digitized recently. Recording intensity, preservation, sampling effort and database coverage change over time. This timeline cannot establish biodiversity loss, species discovery rates or historical abundance.";
+          const p=document.createElement("p");p.className="hint";p.textContent=caveat;tout.append(p);
+          exportResearch(tout,"biodiversity-history-"+iso+"-"+first+"-"+last,[["Country","Taxon","Occurrence year","Records","Cumulative returned records","Retrieved UTC"],...annual.map(d=>[name,groupLabel,d.year,d.count??"",d.cumulative??"",new Date().toISOString()])],"# Biodiversity recording history\n\nCountry: "+name+"\nTaxon: "+groupLabel+"\nYears: "+first+"–"+last+"\nMatching records: "+data.count+"\n\n"+note.textContent+"\n\n"+caveat+"\n\nSource: https://www.gbif.org/country/"+iso+"/summary");
+        }catch(e){if(v===tversion)ts.textContent="Historical data unavailable: "+e.message;}
+      });controls.append(runTime);time.append(controls,ts,tout);
       const notebook=researchSection("research-notebook","Research notebook","Save your own observations in this browser. Export a copy before clearing browser storage.");
       const area=document.createElement("textarea");area.rows=8;area.style.width="100%";area.setAttribute("aria-label","Research notes");
       const msg=document.createElement("p");try{area.value=localStorage.getItem("gbro-notebook")||"";}catch(e){msg.textContent="Browser storage unavailable.";}
@@ -2220,7 +2272,7 @@
         {title:"Species",description:"Investigate species occurrence records and distributions.",items:[["species-explorer","Species distribution"]]},
         {title:"Atlas",description:"Explore historical environmental maps and global rankings.",items:[["global-heatmap","Historical atlas"],["global-rankings","Global rankings"]]},
         {title:"Analysis",description:"Run statistical analyses and inspect source coverage.",items:[["correlation-explorer","Correlation explorer"],["statistical-laboratory","Statistical laboratory"],["correlation-matrix","Multiple regression & matrix"],["analysis-coverage","Data availability"]]},
-        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["evidence-comparison","Contradiction Tracker"],["research-notebook","Research notebook"]]},
+        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["evidence-comparison","Contradiction Tracker"],["biodiversity-time-machine","Biodiversity Time Machine"],["research-notebook","Research notebook"]]},
         {title:"Resources",description:"Explore original data sources and scientific definitions.",items:[["data-library","Data library"],["scientific-glossary","Glossary"]]}
       ];
       const heading=document.createElement("div");heading.className="workspace-heading";heading.hidden=true;
