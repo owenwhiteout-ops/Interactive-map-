@@ -211,7 +211,7 @@
 .compare-chart {max-width:850px;margin:12px auto;}
 .compare-chart svg {width:100%;height:auto;display:block;}
 .compare-scroll {overflow-x:auto;}
- .rank-box{margin-top:24px;padding:22px;background:white;border:1px solid var(--border);border-radius:16px}.rank-bar{height:7px;background:#e5eee7;border-radius:6px;overflow:hidden;min-width:70px}.rank-bar span{display:block;height:100%;background:#347a59}.rank-box .compare-table td:last-child{font-variant-numeric:tabular-nums}.rank-box select,.rank-box input{max-width:100%;width:100%;padding:10px;border:1px solid #b9c9be;border-radius:8px;font:inherit}.rank-box .compare-controls{margin-bottom:12px}</style>
+ .rank-box{margin-top:24px;padding:22px;background:white;border:1px solid var(--border);border-radius:16px}.rank-bar{height:7px;background:#e5eee7;border-radius:6px;overflow:hidden;min-width:70px}.rank-bar span{display:block;height:100%;background:#347a59}.rank-box .compare-table td:last-child{font-variant-numeric:tabular-nums}.rank-box select,.rank-box input{max-width:100%;width:100%;padding:10px;border:1px solid #b9c9be;border-radius:8px;font:inherit}.rank-box .compare-controls{margin-bottom:12px} .corr-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.corr-metrics div{flex:1 1 120px;background:#edf3ee;padding:14px;border-radius:9px}.corr-metrics strong{display:block;font-size:24px}.corr-metrics span{font-size:13px}.corr-chart{max-width:900px;margin:auto}.corr-chart svg{width:100%;height:auto}.corr-chart circle:focus{stroke:#183f35;stroke-width:3}</style>
 </head>
 
 <body>
@@ -296,6 +296,19 @@
       </div>
       <p class="hint" id="rankStatus" role="status">Loading country options…</p>
       <div id="rankResults"></div>
+    </section>
+    <section class="rank-box" id="correlation-explorer">
+      <h2>Statistical correlation explorer</h2>
+      <p class="hint">Investigate relationships between national environmental and socioeconomic indicators using matched observations.</p>
+      <div class="compare-controls">
+        <label>X-axis indicator<select id="corrX"></select></label>
+        <label>Y-axis indicator<select id="corrY"></select></label>
+        <label>Reporting year<input id="corrYear" type="number" min="1990" value="2022"></label>
+        <label>Region<select id="corrRegion"><option value="">All regions</option></select></label>
+        <button id="corrRun" type="button" disabled>Analyze relationship</button>
+      </div>
+      <p id="corrStatus" class="hint" role="status">Loading country options…</p>
+      <div id="corrResults"></div>
     </section>
     <p class="hint">
       Geographic boundaries: Natural Earth data distributed through World Atlas.
@@ -558,6 +571,75 @@
       wrap.append(table);out.append(wrap);
       const link=document.createElement("a");link.href="https://data.worldbank.org/indicator/"+rankLoaded.indicator;link.textContent="World Bank indicator source and methodology";link.target="_blank";link.rel="noopener noreferrer";out.append(link);
       const note=document.createElement("p");note.className="hint";note.textContent="These are environmental indicator rankings, not rankings of overall biodiversity. Forest area includes natural and planted forests. Protected area coverage does not measure conservation effectiveness. Bars use 100% for percentage indicators or the largest reported value for area.";out.append(note);
+    }
+
+    const corrIndicators={
+      "NY.GDP.PCAP.KD":"GDP per capita (constant 2015 US$)",
+      "EN.POP.DNST":"Population density (people/km² of land)",
+      "AG.LND.FRST.ZS":"Forest area (% of land)",
+      "AG.LND.FRST.K2":"Forest area (km²)",
+      "ER.LND.PTLD.ZS":"Terrestrial protected areas (% of land)",
+      "AG.LND.AGRI.ZS":"Agricultural land (% of land)",
+      "SP.URB.TOTL.IN.ZS":"Urban population (%)",
+      "SP.POP.TOTL":"Total population"
+    };
+    let corrVersion=0;
+    function initCorrelation(){
+      for(const id of ["corrX","corrY"]){const select=document.getElementById(id);for(const [code,label] of Object.entries(corrIndicators)){const o=document.createElement("option");o.value=code;o.textContent=label;select.append(o);}}
+      document.getElementById("corrX").value="NY.GDP.PCAP.KD";
+      document.getElementById("corrY").value="ER.LND.PTLD.ZS";
+      const region=document.getElementById("corrRegion");
+      for(const name of [...new Set([...rankCountries.values()].map(c=>c.region))].sort()){const o=document.createElement("option");o.value=o.textContent=name;region.append(o);}
+      document.getElementById("corrYear").max=new Date().getFullYear();
+      const run=document.getElementById("corrRun");run.disabled=false;run.addEventListener("click",runCorrelation);
+      for(const id of ["corrX","corrY","corrYear","corrRegion"])document.getElementById(id).addEventListener("change",()=>{corrVersion++;document.getElementById("corrResults").replaceChildren();document.getElementById("corrStatus").textContent="Settings changed. Select Analyze relationship.";});
+      document.getElementById("corrStatus").textContent="Choose two indicators and analyze their relationship.";
+    }
+    async function corrFetch(indicator,year){
+      const result=new Map();let page=1,pages=1;
+      do{const response=await fetch("https://api.worldbank.org/v2/country/all/indicator/"+encodeURIComponent(indicator)+"?format=json&date="+year+"&per_page=400&page="+page);
+        if(!response.ok)throw Error("API unavailable");
+        const data=await response.json();if(!Array.isArray(data)||!data[0]||!Array.isArray(data[1]))throw Error("No valid observations");
+        pages=Number(data[0].pages)||1;
+        for(const d of data[1])if(rankCountries.has(d.countryiso3code)&&Number(d.date)===year&&typeof d.value==="number"&&Number.isFinite(d.value))result.set(d.countryiso3code,d.value);
+        page++;
+      }while(page<=pages);return result;
+    }
+    async function runCorrelation(){
+      const version=++corrVersion,out=document.getElementById("corrResults"),status=document.getElementById("corrStatus");out.replaceChildren();
+      const xc=document.getElementById("corrX").value,yc=document.getElementById("corrY").value,year=Number(document.getElementById("corrYear").value),region=document.getElementById("corrRegion").value;
+      if(xc===yc||!Number.isInteger(year)||year<1990||year>new Date().getFullYear()){status.textContent="Choose different indicators and a valid year.";return;}
+      status.textContent="Retrieving and matching observations…";
+      try{
+        const [xs,ys]=await Promise.all([corrFetch(xc,year),corrFetch(yc,year)]);
+        if(version!==corrVersion)return;
+        const eligible=[...rankCountries].filter(([id,c])=>!region||c.region===region);
+        const rows=eligible.filter(([id])=>xs.has(id)&&ys.has(id)).map(([id,c])=>({name:c.name,x:xs.get(id),y:ys.get(id)}));
+        status.textContent=year+" · "+(region||"All regions")+" · "+rows.length+" matched countries and territories; "+(eligible.length-rows.length)+" excluded for missing paired observations.";
+        if(rows.length<3){status.textContent+=" At least three paired observations are required.";return;}
+        const mx=d3.mean(rows,d=>d.x),my=d3.mean(rows,d=>d.y);
+        const xx=d3.sum(rows,d=>(d.x-mx)**2),yy=d3.sum(rows,d=>(d.y-my)**2),xy=d3.sum(rows,d=>(d.x-mx)*(d.y-my));
+        const r=xx>0&&yy>0?Math.max(-1,Math.min(1,xy/Math.sqrt(xx*yy))):null;
+        const metrics=document.createElement("div");metrics.className="corr-metrics";
+        for(const [label,value] of [["Matched observations",rows.length],["Pearson correlation (r)",r===null?"Undefined":r.toFixed(3)],["Linear R²",r===null?"Undefined":(r*r).toFixed(3)]]){const card=document.createElement("div"),v=document.createElement("strong"),l=document.createElement("span");v.textContent=value;l.textContent=label;card.append(v,l);metrics.append(card);}out.append(metrics);
+        const chart=document.createElement("div");chart.className="corr-chart";
+        const svg=d3.create("svg").attr("viewBox","0 0 820 420").attr("role","img").attr("aria-label",corrIndicators[xc]+" versus "+corrIndicators[yc]);
+        function domain(key){const e=d3.extent(rows,d=>d[key]);if(e[0]===e[1]){const pad=Math.abs(e[0])*.05||1;return [e[0]-pad,e[1]+pad];}const pad=(e[1]-e[0])*.05;return [e[0]-pad,e[1]+pad];}
+        const x=d3.scaleLinear().domain(domain("x")).nice().range([85,795]),y=d3.scaleLinear().domain(domain("y")).nice().range([350,20]);
+        svg.append("g").attr("transform","translate(85,0)").call(d3.axisLeft(y).ticks(6).tickFormat(d3.format("~s")));
+        svg.append("g").attr("transform","translate(0,350)").call(d3.axisBottom(x).ticks(7).tickFormat(d3.format("~s")));
+        svg.append("text").attr("x",440).attr("y",400).attr("text-anchor","middle").attr("font-size",12).text(corrIndicators[xc]);
+        svg.append("text").attr("transform","translate(15,185) rotate(-90)").attr("text-anchor","middle").attr("font-size",12).text(corrIndicators[yc]);
+        if(r!==null){const slope=xy/xx,intercept=my-slope*mx,ends=d3.extent(rows,d=>d.x);svg.append("line").attr("x1",x(ends[0])).attr("x2",x(ends[1])).attr("y1",y(intercept+slope*ends[0])).attr("y2",y(intercept+slope*ends[1])).attr("stroke","#a36b35").attr("stroke-width",2).attr("stroke-dasharray","6 4");}
+        const fmt=v=>v.toLocaleString("en-CA",{maximumFractionDigits:3});
+        svg.selectAll("circle").data(rows).join("circle").attr("cx",d=>x(d.x)).attr("cy",d=>y(d.y)).attr("r",4).attr("fill","#347a59").attr("opacity",.75).attr("tabindex",0).attr("aria-label",d=>d.name+": "+fmt(d.x)+", "+fmt(d.y)).append("title").text(d=>d.name+": "+fmt(d.x)+", "+fmt(d.y));
+        chart.append(svg.node());out.append(chart);
+        const note=document.createElement("p");note.className="hint";note.textContent="Each point is one reporting country or territory. Pearson r measures linear association, not causation; R² is for a simple linear fit with intercept. Results are unweighted and may be affected by outliers, confounding and missing data. The dashed line is a least-squares fit. No significance or causal claim is made.";out.append(note);
+        const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="View matched data ("+rows.length+")";details.append(summary);
+        const wrap=document.createElement("div");wrap.className="compare-scroll";const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of ["Country / territory",corrIndicators[xc],corrIndicators[yc]]){const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);}
+        for(const d of [...rows].sort((a,b)=>a.name.localeCompare(b.name))){const tr=table.insertRow();for(const v of [d.name,fmt(d.x),fmt(d.y)])tr.insertCell().textContent=v;}wrap.append(table);details.append(wrap);out.append(details);
+        for(const code of [xc,yc]){const link=document.createElement("a");link.href="https://data.worldbank.org/indicator/"+code;link.textContent="World Bank: "+corrIndicators[code];link.target="_blank";link.rel="noopener noreferrer";link.style.display="block";out.append(link);}
+      }catch(e){if(version===corrVersion)status.textContent="Could not retrieve paired data. Try another year or indicator.";}
     }
 
     async function comparisonForest(name) {
@@ -1057,6 +1139,7 @@
 
         initializeComparison();
         initRankings(countryData);
+        initCorrelation();
 
         // Draw the map.
         svg = d3.select(mapContainer)
