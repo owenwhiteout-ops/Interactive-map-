@@ -409,6 +409,52 @@
     }
 
     // Display the selected country's research profile.
+    const forestCodes = new Map();
+    const forestCache = new Map();
+    async function addForestHistory(name, details) {
+      const code = forestCodes.get(name);
+      if (!code) return;
+      const box = document.createElement("section");
+      box.style.cssText = "margin:16px 0;padding:12px;border:1px solid #dce3d9;border-radius:10px;background:#f7faf7";
+      const heading = document.createElement("h3");
+      heading.textContent = "Forest cover history";
+      const status = document.createElement("p");
+      status.textContent = "Loading annual forest data…";
+      box.append(heading,status);
+      details.prepend(box);
+      const source = document.createElement("a");
+      source.href = "https://data.worldbank.org/indicator/AG.LND.FRST.ZS?locations=" + code;
+      source.textContent = "Source: World Bank / FAO";
+      source.target = "_blank"; source.rel = "noopener noreferrer";
+      box.append(source);
+      try {
+        let rows = forestCache.get(code);
+        if (!rows) {
+          const response = await fetch("https://api.worldbank.org/v2/country/"+encodeURIComponent(code)+"/indicator/AG.LND.FRST.ZS?format=json&date=1990:"+new Date().getFullYear()+"&per_page=100");
+          if (!response.ok) throw Error("API unavailable");
+          const data = await response.json();
+          rows = (data[1] || []).filter(d=>typeof d.value==="number" && Number.isFinite(d.value)).map(d=>({year:Number(d.date),value:d.value})).sort((a,b)=>a.year-b.year);
+          forestCache.set(code,rows);
+        }
+        if (!box.isConnected) return;
+        if (!rows.length) {status.textContent="No reported forest-cover data available.";return;}
+        const first=rows[0], last=rows[rows.length-1], change=last.value-first.value;
+        status.textContent=last.value.toFixed(1)+"% forest cover ("+last.year+") · "+(change>=0?"+":"")+change.toFixed(1)+" percentage points since "+first.year;
+        const svg=d3.create("svg").attr("viewBox","0 0 320 175").attr("role","img").attr("aria-label","Annual forest area as percentage of land area").style("width","100%").style("height","auto");
+        const x=d3.scaleLinear().domain([first.year,last.year===first.year?first.year+1:last.year]).range([40,307]);
+        const y=d3.scaleLinear().domain([0,100]).range([140,12]);
+        svg.append("g").attr("transform","translate(40,0)").call(d3.axisLeft(y).ticks(4).tickFormat(v=>v+"%"));
+        svg.append("g").attr("transform","translate(0,140)").call(d3.axisBottom(x).ticks(4).tickFormat(d3.format("d")));
+        svg.append("path").datum(rows).attr("fill","none").attr("stroke","#287b54").attr("stroke-width",2.5).attr("d",d3.line().x(d=>x(d.year)).y(d=>y(d.value)));
+        svg.selectAll("circle").data(rows).join("circle").attr("cx",d=>x(d.year)).attr("cy",d=>y(d.value)).attr("r",2.5).attr("fill","#287b54").append("title").text(d=>d.year+": "+d.value.toFixed(2)+"%");
+        box.insertBefore(svg.node(),source);
+        const note=document.createElement("p");note.className="hint";note.textContent="Forest area includes natural and planted forests; it does not measure intact primary forest or biodiversity directly. Missing years are not estimated here.";box.append(note);
+        const table=document.createElement("details");const summary=document.createElement("summary");summary.textContent="View annual data ("+rows.length+" observations)";table.append(summary);
+        const t=document.createElement("table");t.style.width="100%";const header=t.insertRow();for(const label of ["Year","Forest area (%)"]){const th=document.createElement("th");th.textContent=label;header.append(th);}
+        for(const row of rows){const tr=t.insertRow();tr.insertCell().textContent=row.year;tr.insertCell().textContent=row.value.toFixed(2);}table.append(t);box.append(table);
+      } catch(e) {status.textContent="Forest data could not be loaded. Use the source link to check availability.";}
+    }
+
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -421,6 +467,7 @@
 
       const details = document.getElementById("country-details");
       details.replaceChildren();
+      addForestHistory(name, details);
 
       if (profile) {
         const addLabel = (label) => {
@@ -714,6 +761,7 @@
 
         // Load standard numeric country IDs and names.
         countryData.forEach(country => {
+          if (country.name?.common && country.cca2) forestCodes.set(country.name.common, country.cca2);
           if (country.ccn3 && country.name?.common) {
             namesById.set(
               String(Number(country.ccn3)),
@@ -737,6 +785,8 @@
         };
 
         Object.entries(requiredCountries).forEach(([id, name]) => {
+          const match = countryData.find(c => String(Number(c.ccn3)) === id);
+          if (match?.cca2) forestCodes.set(name, match.cca2);
           namesById.set(id, name);
         });
 
