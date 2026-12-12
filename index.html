@@ -211,17 +211,55 @@
 .compare-chart {max-width:850px;margin:12px auto;}
 .compare-chart svg {width:100%;height:auto;display:block;}
 .compare-scroll {overflow-x:auto;}
- .rank-box{margin-top:24px;padding:22px;background:white;border:1px solid var(--border);border-radius:16px}.rank-bar{height:7px;background:#e5eee7;border-radius:6px;overflow:hidden;min-width:70px}.rank-bar span{display:block;height:100%;background:#347a59}.rank-box .compare-table td:last-child{font-variant-numeric:tabular-nums}.rank-box select,.rank-box input{max-width:100%;width:100%;padding:10px;border:1px solid #b9c9be;border-radius:8px;font:inherit}.rank-box .compare-controls{margin-bottom:12px} .corr-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.corr-metrics div{flex:1 1 120px;background:#edf3ee;padding:14px;border-radius:9px}.corr-metrics strong{display:block;font-size:24px}.corr-metrics span{font-size:13px}.corr-chart{max-width:900px;margin:auto}.corr-chart svg{width:100%;height:auto}.corr-chart circle:focus{stroke:#183f35;stroke-width:3}</style>
+ .rank-box{margin-top:24px;padding:22px;background:white;border:1px solid var(--border);border-radius:16px}.rank-bar{height:7px;background:#e5eee7;border-radius:6px;overflow:hidden;min-width:70px}.rank-bar span{display:block;height:100%;background:#347a59}.rank-box .compare-table td:last-child{font-variant-numeric:tabular-nums}.rank-box select,.rank-box input{max-width:100%;width:100%;padding:10px;border:1px solid #b9c9be;border-radius:8px;font:inherit}.rank-box .compare-controls{margin-bottom:12px} .corr-metrics{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}.corr-metrics div{flex:1 1 120px;background:#edf3ee;padding:14px;border-radius:9px}.corr-metrics strong{display:block;font-size:24px}.corr-metrics span{font-size:13px}.corr-chart{max-width:900px;margin:auto}.corr-chart svg{width:100%;height:auto}.corr-chart circle:focus{stroke:#183f35;stroke-width:3}
+    :root{--green-dark:#153e34;--green:#327859;--page:#f3f5ef;--border:#dce5dc;--text:#20382f}
+    html{scroll-padding-top:100px;scroll-behavior:smooth}
+    body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--page);line-height:1.6}
+    .skip-link{position:absolute;left:12px;top:-100px;background:white;padding:12px;z-index:100}.skip-link:focus{top:8px}
+    .site-nav{position:sticky;top:0;z-index:20;background:#102f28;color:white;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:14px max(24px,calc((100% - 1320px)/2));box-shadow:0 2px 12px #102f2820}
+    .brand{display:flex;align-items:center;gap:10px;color:white;text-decoration:none;font-size:21px;font-weight:750;letter-spacing:.06em;line-height:1.1;flex-shrink:0}
+    .brand small{display:block;font-size:8px;letter-spacing:.12em;color:#b6d0bf;margin-top:4px}.brand-mark{font-size:32px;color:#c4d6a8}
+    .nav-links{display:flex;gap:4px;overflow-x:auto;scrollbar-width:thin}.nav-links a{white-space:nowrap;color:#dce8df;text-decoration:none;padding:8px 10px;font-size:13px;border-radius:6px}.nav-links a:hover,.nav-links a:focus-visible{background:#ffffff18;color:white}
+    .hero{background:radial-gradient(ellipse at 85% 25%,#457b5b80,transparent 50%),linear-gradient(125deg,#102f28,#245b43);padding:64px max(24px,calc((100% - 1320px)/2));position:relative;overflow:hidden}
+    .hero-inner{max-width:850px;position:relative}.hero h1{font-family:Georgia,serif;font-weight:400;font-size:clamp(34px,5vw,68px);letter-spacing:-.045em;line-height:1.06;margin:16px 0 20px}.hero p{max-width:660px;font-size:18px;color:#dce8df}
+    .eyebrow{display:block;font-size:11px;font-weight:750;letter-spacing:.14em;color:#53765f}.hero .eyebrow{color:#c4d6a8}.hero-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}.hero-actions a{padding:12px 18px;border-radius:8px;text-decoration:none;font-weight:650}.hero-primary{background:#e5edda;color:#173f32}.hero-secondary{border:1px solid #b6d0bf;color:white}
+    main{max-width:1370px;padding:30px 24px 48px}.overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:40px}.overview-grid article{background:#fff;border:1px solid var(--border);border-radius:14px;padding:20px;box-shadow:0 4px 18px #183f3508}.overview-grid strong{display:block;font-size:34px;letter-spacing:-.05em;line-height:1.2;margin-top:12px;color:#183f35}.overview-grid strong.featured-name{font-size:25px}.overview-grid p{font-size:13px;color:#607269;margin:8px 0}.overview-grid a{font-size:13px;font-weight:650}
+    .section-intro{margin-bottom:16px}.section-intro h2{font-size:clamp(23px,3vw,32px);margin:5px 0}.section-kicker{margin-bottom:7px}
+    .map-box,.info-box,.compare-box,.rank-box{border-radius:16px;padding:24px;box-shadow:0 5px 24px #183f3508}.map-box{top:90px}.compare-box,.rank-box{margin-top:26px}.compare-box h2,.rank-box h2{font-size:clamp(23px,3vw,30px);letter-spacing:-.035em}
+    #map{background:#edf3ee;border-color:#dce5dc}.country{fill:#c8ddc8;stroke:#f5f8f4}.country.selected{fill:#287654}
+    button{font-weight:650;background:#235b43;border-radius:8px;transition:background .15s}button:disabled{opacity:.5;cursor:not-allowed}input,select{color:var(--text);background:white}input:focus-visible,select:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid #91b89b;outline-offset:3px}
+    .compare-controls{background:#f5f8f4;border:1px solid #e3ebe2;border-radius:12px;padding:14px;margin:18px 0}.compare-controls label{font-size:12px;color:#486052}.compare-controls select,.compare-controls input{margin-top:5px;min-height:42px}
+    .compare-table th{background:#eaf1e9;color:#294b3a;font-size:12px}.compare-table tbody tr:nth-child(even){background:#f7faf6}.compare-table td{vertical-align:top}.compare-table tr:hover td{background:#edf4ed}
+    #data-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#data-library>h2,#data-library>.section-kicker,#data-library>.hint{grid-column:1/-1}#data-library>p:not(.hint){margin:0;padding:14px;border:1px solid var(--border);border-radius:10px;background:#f7faf6;font-size:14px}
+    .site-footer{background:#102f28;color:#dce8df;padding:32px max(24px,calc((100% - 1320px)/2));display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}.site-footer a{color:#dce8df}.site-footer p{font-size:13px;margin:6px 0;color:#b6d0bf}
+    @media(max-width:900px){.site-nav{flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px}.map-box{position:static}.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html{scroll-padding-top:125px}}
+    @media(max-width:520px){main{padding:20px 12px}.hero{padding:40px 18px}.hero p{font-size:16px}.overview-grid{gap:8px}.overview-grid article{padding:12px}.overview-grid strong{font-size:28px}.map-box,.info-box,.compare-box,.rank-box{padding:16px}#data-library{grid-template-columns:1fr}.compare-controls{padding:10px}}
+    @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+  </style>
 </head>
 
 <body>
-  <header>
-    <h1>Global Biodiversity Research Observatory</h1>
-    <p>Exploring biodiversity documentation around the world.</p>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <nav class="site-nav" aria-label="Main navigation">
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">◎</span><span>GBRO<small>BIODIVERSITY OBSERVATORY</small></span></a>
+    <div class="nav-links"><a href="#overview">Overview</a><a href="#country-explorer">Countries</a><a href="#species-explorer">Species</a><a href="#country-comparison">Compare</a><a href="#global-rankings">Rankings</a><a href="#correlation-explorer">Analysis</a><a href="#data-library">Library</a></div>
+  </nav>
+  <header id="overview" class="hero">
+    <div class="hero-inner"><div class="eyebrow">OPEN DATA · ECOLOGY · CONSERVATION</div>
+    <h1>Global Biodiversity<br>Research Observatory</h1>
+    <p>Explore the living world through country profiles, scientific literature and interactive environmental data.</p>
+    <div class="hero-actions"><a class="hero-primary" href="#country-explorer">Explore the world <span aria-hidden="true">↗</span></a><a class="hero-secondary" href="#correlation-explorer">Analyze data</a></div></div>
   </header>
 
-  <main>
-    <div class="layout">
+  <main id="main-content">
+    <section class="overview-grid" aria-label="Observatory overview">
+      <article><span class="eyebrow">RESEARCH COVERAGE</span><strong id="overviewProfiles">—</strong><p>Country profiles in the collection</p></article>
+      <article><span class="eyebrow">SCIENTIFIC LITERATURE</span><strong id="overviewStudies">—</strong><p>Studies curated in country profiles</p></article>
+      <article><span class="eyebrow">DATA EXPLORATION</span><strong id="overviewIndicators">—</strong><p>Indicators in the analysis explorer</p></article>
+      <article><span class="eyebrow">FEATURED PROFILE</span><strong class="featured-name">Mauritius</strong><p>Island biodiversity and conservation</p><a href="#country-explorer" id="featuredCountry">Explore profile →</a></article>
+    </section>
+    <div class="section-intro"><span class="eyebrow">01 / GEOGRAPHIC EXPLORATION</span><h2>Discover biodiversity by country</h2></div>
+    <div class="layout" id="country-explorer">
       <section class="map-box">
         <h2>Explore the world</h2>
 
@@ -274,7 +312,7 @@
     </div>
 
     <section class="compare-box" id="country-comparison">
-      <h2>Compare countries</h2>
+      <span class="eyebrow section-kicker">02 / COMPARATIVE RESEARCH</span><h2>Compare countries</h2>
       <p class="hint">Explore comparable forest-cover trends and available research records side by side.</p>
       <div class="compare-controls">
         <label>Country A<select id="compareA" disabled></select></label>
@@ -285,7 +323,7 @@
       <div id="compareResults"></div>
     </section>
     <section class="rank-box" id="global-rankings">
-      <h2>Global environmental rankings</h2>
+      <span class="eyebrow section-kicker">03 / GLOBAL INDICATORS</span><h2>Global environmental rankings</h2>
       <p class="hint">Compare countries and territories using a single reporting year. Missing observations are excluded, not treated as zero.</p>
       <div class="compare-controls">
         <label>Indicator<select id="rankMetric"><option value="AG.LND.FRST.ZS">Forest area (% of land)</option><option value="AG.LND.FRST.K2">Forest area (km²)</option><option value="ER.LND.PTLD.ZS">Terrestrial protected areas (% of land)</option><option value="EN.BIR.THRD.NO">Threatened bird species (count)</option><option value="EN.MAM.THRD.NO">Threatened mammal species (count)</option><option value="EN.FSH.THRD.NO">Threatened fish species (count)</option><option value="EN.HPT.THRD.NO">Threatened higher plant species (count)</option><option value="ER.MRN.PTMR.ZS">Marine protected areas (% of territorial waters)</option></select></label>
@@ -298,7 +336,7 @@
       <div id="rankResults"></div>
     </section>
     <section class="rank-box" id="correlation-explorer">
-      <h2>Statistical correlation explorer</h2>
+      <span class="eyebrow section-kicker">04 / STATISTICAL ANALYSIS</span><h2>Statistical correlation explorer</h2>
       <p class="hint">Investigate relationships between national environmental and socioeconomic indicators using matched observations.</p>
       <div class="compare-controls">
         <label>X-axis indicator<select id="corrX"></select></label>
@@ -311,12 +349,12 @@
       <div id="corrResults"></div>
     </section>
     <section class="rank-box" id="species-explorer">
-      <h2>Species distribution explorer</h2>
+      <span class="eyebrow section-kicker">05 / SPECIES EXPLORATION</span><h2>Species distribution explorer</h2>
       <p class="hint">Search a scientific binomial to explore GBIF presence records by country and year.</p>
       <div class="compare-controls"><label>Scientific name<input id="speciesQuery" value="Falco punctatus" placeholder="e.g. Falco punctatus"></label><button id="speciesRun" type="button">Explore species</button></div>
       <p id="speciesStatus" role="status" class="hint"></p><div id="speciesResults"></div>
     </section>
-    <section class="rank-box" id="data-library"><h2>Scientific data library</h2><p class="hint">External research resources; links do not imply that all their datasets have been imported.</p>
+    <section class="rank-box" id="data-library"><span class="eyebrow section-kicker">06 / RESEARCH RESOURCES</span><h2>Scientific data library</h2><p class="hint">External research resources; links do not imply that all their datasets have been imported.</p>
       <p><a href="https://www.gbif.org/" target="_blank" rel="noopener">GBIF</a> — occurrence records and taxonomy</p>
       <p><a href="https://www.iucnredlist.org/" target="_blank" rel="noopener">IUCN Red List</a> — extinction risk assessments</p>
       <p><a href="https://obis.org/" target="_blank" rel="noopener">Ocean Biodiversity Information System</a> — marine occurrence records</p>
@@ -331,6 +369,7 @@
       Country descriptions are preliminary research notes, not verified biodiversity statistics.
     </p>
   </main>
+  <footer class="site-footer"><div><strong>Global Biodiversity Research Observatory</strong><p>Independent research project · Open data and exploratory analysis</p></div><div><a href="#data-library">Data sources</a> · <a href="#overview">Back to top ↑</a><p>Research findings and indicators retain their original source limitations.</p></div></footer>
 
   <script type="module">
     import * as d3 from "https://cdn.jsdelivr.net/npm/d3@7.9.0/+esm";
@@ -1318,6 +1357,10 @@
     document.getElementById("speciesRun").addEventListener("click",exploreSpecies);
     document.getElementById("speciesQuery").addEventListener("keydown",e=>{if(e.key==="Enter")exploreSpecies();});
 
+    document.getElementById("overviewProfiles").textContent=Object.keys(profiles).length;
+    document.getElementById("overviewStudies").textContent=Object.values(profiles).reduce((n,p)=>n+(p.researchStudies?.length||0),0);
+    document.getElementById("overviewIndicators").textContent=Object.keys(corrIndicators).length;
+    document.getElementById("featuredCountry").addEventListener("click",()=>{const feature=countryByName.get("mauritius");if(feature)selectCountry(feature,true);});
     initializeMap();
   </script>
 </body>
