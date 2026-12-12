@@ -241,7 +241,7 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <nav class="site-nav" aria-label="Main navigation">
-    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">◎</span><span>GBRO<small>BIODIVERSITY OBSERVATORY</small></span></a>
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">◎</span><span>Biodiversity<small>RESEARCH OBSERVATORY</small></span></a>
     <div class="nav-links"><a href="#overview">Overview</a><a href="#country-explorer">Countries</a><a href="#species-explorer">Species</a><a href="#country-comparison">Compare</a><a href="#global-rankings">Rankings</a><a href="#correlation-explorer">Analysis</a><a href="#data-library">Library</a></div>
   </nav>
   <header id="overview" class="hero">
@@ -469,6 +469,7 @@
       },
 
       "New Zealand": {
+        researchStudies: [{"title":"Purposes, outcomes and challenges of eradicating invasive mammals from New Zealand islands: an historical perspective","citation":"Towns et al. (2012), Wildlife Research 40, 94–107","url":"https://consensus.app/papers/towns-west-purposes-outcomes-and-challenges-of-eradicating/w:60884d53-de2f-482e-b06a-29c2555009d8/?utm_source=chatgpt","finding":"The historical review reported removal of invasive mammals from at least 100 offshore islands (approximately 45,000 hectares), including at least 180 populations of 14 invasive mammal species. More than 70 terrestrial vertebrate species were recovering or expected to benefit. These are historical findings, not current totals."},{"title":"Long‐term biodiversity trajectories for pest‐managed ecological restorations: eradication vs. suppression","citation":"Binny et al. (2021), Ecological Monographs 91, e01439","url":"https://consensus.app/papers/binny-innes-long‐term-biodiversity-trajectories-for/w:530e1fb8-0eb6-4991-af9d-b35284e5f504/?utm_source=chatgpt","finding":"A national meta-analysis of 447 biodiversity responses at 16 restoration projects found benefits from invasive mammal management over two decades; deeply endemic species responded most strongly."},{"title":"Eradication confirmation of mice from Antipodes Island and subsequent terrestrial bird recovery","citation":"Horn et al. (2022), New Zealand Journal of Ecology","url":"https://consensus.app/papers/horn-cox-eradication-confirmation-of-mice-from-antipodes/w:e81e1979-cb7b-4856-9137-43325136fbf7/?utm_source=chatgpt","finding":"Mouse eradication undertaken in 2016 was confirmed in 2018. Six years of monitoring showed positive long-term responses in abundance estimates for Antipodes Island snipe, pipit and Reischek’s parakeet."}],
         description: "Research case study: endemic species and biodiversity conservation.",
         focus: "Compare biodiversity monitoring and research coverage.",
         source: "https://www.gbif.org/country/NZ/summary"
@@ -791,7 +792,7 @@
       const groups = [
         ["habitat","Habitat & trends",[]],
         ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity"]],
-        ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts"]],
+        ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts","Standardized biodiversity indicators"]],
         ["research","Scientific research",["Peer-reviewed research findings","Research focus"]],
         ["sources","Sources",["Additional research sources"]]
       ];
@@ -835,6 +836,27 @@
       details.append(empty);filter();
     }
 
+    const countryIndicatorCache=new Map();
+    const countryIndicatorList=[
+      ["EN.BIR.THRD.NO","Threatened birds","species"],["EN.MAM.THRD.NO","Threatened mammals","species"],["EN.FSH.THRD.NO","Threatened fish","species"],["EN.HPT.THRD.NO","Threatened higher plants","species"],["ER.LND.PTLD.ZS","Terrestrial protected areas","%"],["ER.MRN.PTMR.ZS","Marine protected areas","%"],["AG.LND.AGRI.ZS","Agricultural land","%"],["AG.LND.TOTL.K2","Land area","km²"]
+    ];
+    async function addCountryIndicators(name,details){
+      const code=forestCodes.get(name);if(!code)return;
+      const heading=document.createElement("h3");heading.className="profile-label";heading.textContent="Standardized biodiversity indicators";
+      const panel=document.createElement("div");panel.textContent="Loading latest available World Bank observations…";details.append(heading,panel);
+      const load=async ([id,label,unit])=>{
+        const key=code+":"+id;if(countryIndicatorCache.has(key))return countryIndicatorCache.get(key);
+        try{const response=await fetch("https://api.worldbank.org/v2/country/"+encodeURIComponent(code)+"/indicator/"+id+"?format=json&per_page=100");if(!response.ok)throw Error("HTTP "+response.status);
+        const json=await response.json();const record=Array.isArray(json[1])?json[1].filter(d=>d.value!==null&&typeof d.value==="number").sort((a,b)=>Number(b.date)-Number(a.date))[0]:null;
+        const result={id,label,unit,value:record?.value??null,year:record?.date??"",failed:false};countryIndicatorCache.set(key,result);return result;
+        }catch(e){return {id,label,unit,value:null,year:"",failed:true};}
+      };
+      const rows=[];for(let i=0;i<countryIndicatorList.length;i+=3){rows.push(...await Promise.all(countryIndicatorList.slice(i,i+3).map(load)));if(!panel.isConnected)return;}
+      panel.replaceChildren();const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const v of ["Indicator","Value","Year"]){const th=document.createElement("th");th.textContent=v;head.append(th);}
+      for(const d of rows){const row=table.insertRow(),a=document.createElement("a");a.href="https://data.worldbank.org/indicator/"+d.id+"?locations="+code;a.target="_blank";a.rel="noopener noreferrer";a.textContent=d.label;row.insertCell().append(a);row.insertCell().textContent=d.value===null?(d.failed?"Unavailable":"No data"):d.value.toLocaleString(undefined,{maximumFractionDigits:2})+" "+d.unit;row.insertCell().textContent=d.year||"—";}
+      panel.append(table);const note=document.createElement("p");note.className="hint";note.textContent="Latest available observation for each indicator; years may differ. Threatened counts are not total species richness or extinction probabilities. Missing data are not zero. Source: World Bank indicators.";panel.append(note);
+      exportResearch(panel,"country-indicators-"+code,[["Country","Indicator","Value","Unit","Year","Source"],...rows.map(d=>[name,d.id,d.value,d.unit,d.year,"https://data.worldbank.org/indicator/"+d.id])],"# "+name+" — standardized indicators\n\nLatest available World Bank observations; reporting years differ. Missing values are not zero.\n\n"+rows.map(d=>d.label+": "+(d.value??"Unavailable")+" "+d.unit+" ("+(d.year||"no year")+") — https://data.worldbank.org/indicator/"+d.id).join("\n"));
+    }
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -848,6 +870,7 @@
       const details = document.getElementById("country-details");
       details.replaceChildren();
       addForestHistory(name, details);
+      addCountryIndicators(name, details);
 
       if (profile) {
         const addLabel = (label) => {
