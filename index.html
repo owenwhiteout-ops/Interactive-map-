@@ -790,8 +790,8 @@
 
     function organizeProfile(details) {
       const groups = [
-        ["habitat","Habitat & trends",[]],
-        ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity","Live biodiversity documentation"]],
+        ["habitat","Habitat & trends",["Country geography","Historical indicator explorer"]],
+        ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity","Live biodiversity documentation","Marine occurrence records"]],
         ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts","Standardized biodiversity indicators"]],
         ["research","Scientific research",["Peer-reviewed research findings","Research focus","Research publication activity"]],
         ["sources","Sources",["Additional research sources"]]
@@ -854,7 +854,7 @@
       const rows=[];for(let i=0;i<countryIndicatorList.length;i+=3){rows.push(...await Promise.all(countryIndicatorList.slice(i,i+3).map(load)));if(!panel.isConnected)return;}
       panel.replaceChildren();const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const v of ["Indicator","Value","Year"]){const th=document.createElement("th");th.textContent=v;head.append(th);}
       for(const d of rows){const row=table.insertRow(),a=document.createElement("a");a.href="https://data.worldbank.org/indicator/"+d.id+"?locations="+code;a.target="_blank";a.rel="noopener noreferrer";a.textContent=d.label;row.insertCell().append(a);row.insertCell().textContent=d.value===null?(d.failed?"Unavailable":"No data"):d.value.toLocaleString(undefined,{maximumFractionDigits:2})+" "+d.unit;row.insertCell().textContent=d.year||"—";}
-      panel.append(table);const note=document.createElement("p");note.className="hint";note.textContent="Latest available observation for each indicator; years may differ. Threatened counts are not total species richness or extinction probabilities. Missing data are not zero. Source: World Bank indicators.";panel.append(note);
+      const coverage=document.createElement("p");const available=rows.filter(d=>d.value!==null).length,failed=rows.filter(d=>d.failed).length;coverage.textContent=available+" of "+rows.length+" indicators available · "+(rows.length-available-failed)+" without observations · "+failed+" request failures";panel.append(coverage,table);const note=document.createElement("p");note.className="hint";note.textContent="Latest available observation for each indicator; years may differ. Threatened counts are not total species richness or extinction probabilities. Missing data are not zero. Source: World Bank indicators.";panel.append(note);
       exportResearch(panel,"country-indicators-"+code,[["Country","Indicator","Value","Unit","Year","Source"],...rows.map(d=>[name,d.id,d.value,d.unit,d.year,"https://data.worldbank.org/indicator/"+d.id])],"# "+name+" — standardized indicators\n\nLatest available World Bank observations; reporting years differ. Missing values are not zero.\n\n"+rows.map(d=>d.label+": "+(d.value??"Unavailable")+" "+d.unit+" ("+(d.year||"no year")+") — https://data.worldbank.org/indicator/"+d.id).join("\n"));
     }
     const documentationCache=new Map();
@@ -912,6 +912,53 @@
         }catch(e){out.textContent="OpenAlex statistics unavailable (network or API limits). Try again later.";button.disabled=false;}
       });
     }
+    const geographyByCode=new Map();
+    function profilePanel(details,title){
+      const h=document.createElement("h3");h.className="profile-label";h.textContent=title;const panel=document.createElement("div");details.append(h,panel);return panel;
+    }
+    function simpleTable(panel,headers,rows){
+      const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of headers){const th=document.createElement("th");th.textContent=label;head.append(th);}
+      for(const values of rows){const row=table.insertRow();for(const value of values)row.insertCell().textContent=String(value??"—");}panel.append(table);
+    }
+    function addGeography(name,details){
+      const c=geographyByCode.get(forestCodes.get(name));if(!c)return;
+      const panel=profilePanel(details,"Country geography");
+      const rows=[["Official name",c.name?.official],["ISO codes",[c.cca2,c.cca3].filter(Boolean).join(" / ")],["Region",c.region],["Subregion",c.subregion],["Capital",c.capital?.join(", ")],["Reference coordinates",c.latlng?.join(", ")],["Landlocked",typeof c.landlocked==="boolean"?(c.landlocked?"Yes":"No"):null],["Land borders",Array.isArray(c.borders)?c.borders.map(b=>Array.from(geographyByCode.values()).find(x=>x.cca3===b)?.name?.common||b).join(", ")||"None":null]];
+      simpleTable(panel,["Geographic attribute","Value"],rows);
+      const p=document.createElement("p");p.className="hint";p.textContent="Source: world-countries dataset. Reference coordinates are not a sampling location; borders are dataset conventions.";panel.append(p);
+    }
+    function addIndicatorHistory(name,details){
+      const code=forestCodes.get(name);if(!code)return;const panel=profilePanel(details,"Historical indicator explorer");
+      const select=document.createElement("select"),button=document.createElement("button"),out=document.createElement("div");select.setAttribute("aria-label","Historical indicator");
+      for(const [id,label] of countryIndicatorList){const option=document.createElement("option");option.value=id;option.textContent=label;select.append(option);}select.value="AG.LND.FRST.ZS";button.type="button";button.textContent="Load historical series";panel.append(select,button,out);
+      button.addEventListener("click",async()=>{
+        button.disabled=true;out.textContent="Loading annual observations…";const [id,label,unit]=countryIndicatorList.find(x=>x[0]===select.value);
+        try{const url="https://api.worldbank.org/v2/country/"+code+"/indicator/"+id+"?format=json&per_page=100";const response=await fetch(url);if(!response.ok)throw Error("HTTP");const json=await response.json();
+        const rows=(Array.isArray(json[1])?json[1]:[]).filter(d=>typeof d.value==="number"&&Number.isFinite(d.value)).map(d=>({year:Number(d.date),value:d.value})).filter(d=>Number.isFinite(d.year)).sort((a,b)=>a.year-b.year);
+        out.replaceChildren();if(!rows.length){out.textContent="No annual observations available.";return;}
+        const p=document.createElement("p");p.textContent=label+" · "+unit+" · "+rows.length+" observations";out.append(p);
+        const svg=d3.select(out).append("svg").attr("viewBox","0 0 600 250").attr("width","100%").attr("role","img").attr("aria-label",label+" historical trend");
+        const x=d3.scaleLinear().domain(d3.extent(rows,d=>d.year)).range([65,580]),y=d3.scaleLinear().domain(d3.extent(rows,d=>d.value)).nice().range([210,15]);
+        svg.append("g").attr("transform","translate(0,210)").call(d3.axisBottom(x).ticks(5).tickFormat(d3.format("d")));svg.append("g").attr("transform","translate(65,0)").call(d3.axisLeft(y).ticks(5).tickFormat(d3.format("~s")));
+        svg.append("path").datum(rows).attr("fill","none").attr("stroke","#327859").attr("stroke-width",2).attr("d",d3.line().x(d=>x(d.year)).y(d=>y(d.value)));
+        svg.selectAll("circle").data(rows).join("circle").attr("cx",d=>x(d.year)).attr("cy",d=>y(d.value)).attr("r",3).attr("fill","#327859").append("title").text(d=>d.year+": "+d.value+" "+unit);
+        const fold=document.createElement("details"),summary=document.createElement("summary");summary.textContent="Annual data table";fold.append(summary);simpleTable(fold,["Year",unit],rows.map(d=>[d.year,d.value]));out.append(fold);
+        const note=document.createElement("p");note.className="hint";note.textContent="World Bank reported observations only; gaps are not interpolated as data. Connecting lines guide the eye.";out.append(note);
+        exportResearch(out,"history-"+code+"-"+id,[["Country","Indicator","Year","Value","Unit"],...rows.map(d=>[name,id,d.year,d.value,unit])],"# "+name+" — "+label+"\n\nSource: "+url+"\n\nReported observations only.");
+        }catch(e){out.textContent="Historical data unavailable.";}finally{button.disabled=false;}
+      });
+    }
+    function addMarineRecords(name,details){
+      const code=forestCodes.get(name);if(!code)return;const panel=profilePanel(details,"Marine occurrence records");
+      const button=document.createElement("button"),out=document.createElement("div");button.type="button";button.textContent="Load OBIS marine records";panel.append(button,out);
+      button.addEventListener("click",async()=>{
+        button.disabled=true;out.textContent="Querying OBIS…";
+        try{const url="https://api.obis.org/v3/occurrence?country="+encodeURIComponent(code)+"&size=0";const response=await fetch(url);if(!response.ok)throw Error("HTTP");const data=await response.json();if(!Number.isFinite(data.total))throw Error("Unexpected response");out.replaceChildren();simpleTable(out,["Metric","Value"],[["Indexed occurrence records",data.total.toLocaleString()]]);
+        const p=document.createElement("p");p.className="hint";p.textContent="OBIS country-filtered records, not a count of species or individuals; country assignment may omit offshore records. Not an exclusive economic zone inventory.";out.append(p);const a=document.createElement("a");a.href=url;a.textContent="Original OBIS API query";a.target="_blank";a.rel="noopener noreferrer";out.append(a);
+        exportResearch(out,"obis-"+code,[["Country","Indexed occurrence records"],[name,data.total]],"# "+name+" — OBIS records\n\nSource: "+url);
+        }catch(e){out.textContent="OBIS data unavailable or country filter unsupported.";button.disabled=false;}
+      });
+    }
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -928,6 +975,9 @@
       addCountryIndicators(name, details);
       addLiveDocumentation(name, details);
       addPublicationStats(name,details);
+      addGeography(name,details);
+      addIndicatorHistory(name,details);
+      addMarineRecords(name,details);
 
       if (profile) {
         const addLabel = (label) => {
@@ -1224,6 +1274,7 @@
 
         // Load standard numeric country IDs and names.
         countryData.forEach(country => {
+          if(country.cca2) geographyByCode.set(country.cca2,country);
           if (country.name?.common && country.cca2) forestCodes.set(country.name.common, country.cca2);
           if (country.ccn3 && country.name?.common) {
             namesById.set(
