@@ -235,14 +235,27 @@
     @media(max-width:900px){.site-nav{flex-direction:column;align-items:stretch;gap:8px;padding:12px 16px}.map-box{position:static}.overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}html{scroll-padding-top:125px}}
     @media(max-width:520px){main{padding:20px 12px}.hero{padding:40px 18px}.hero p{font-size:16px}.overview-grid{gap:8px}.overview-grid article{padding:12px}.overview-grid strong{font-size:28px}.map-box,.info-box,.compare-box,.rank-box{padding:16px}#data-library{grid-template-columns:1fr}.compare-controls{padding:10px}}
     @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
-  </style>
+  
+    [hidden]{display:none!important}
+    .workspace-heading{margin:12px 0 18px}
+    .workspace-heading h1{font-size:clamp(1.7rem,3vw,2.5rem);margin:0 0 8px}
+    .workspace-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+    .workspace-tabs a,.workspace-card{border:1px solid #ccd9ce;background:#fff;color:#234b35;border-radius:10px;text-decoration:none;padding:10px 14px}
+    .workspace-tabs a[aria-current="page"],#workspace-nav a[aria-current="page"]{background:#24583e;color:white;border-radius:8px}
+    .workspace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0}
+    .workspace-card{display:block;padding:20px;box-shadow:0 3px 12px #173c2a0b}
+    .workspace-card strong{display:block;font-size:1.2rem;margin-bottom:8px}
+    .workspace-card span{display:block;color:#52665a;font-size:.95rem}
+    .workspace-card:hover,.workspace-tabs a:hover{border-color:#347a59}
+    @media(max-width:700px){#workspace-nav{display:flex;flex-wrap:wrap;gap:5px}.workspace-tabs a{font-size:.9rem}.workspace-grid{grid-template-columns:1fr}}
+    </style>
 </head>
 
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
   <nav class="site-nav" aria-label="Main navigation">
     <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">◎</span><span>Biodiversity<small>RESEARCH OBSERVATORY</small></span></a>
-    <div class="nav-links"><a href="#overview">Overview</a><a href="#country-explorer">Countries</a><a href="#species-explorer">Species</a><a href="#country-comparison">Compare</a><a href="#global-rankings">Rankings</a><a href="#correlation-explorer">Analysis</a><a href="#data-library">Library</a></div>
+    <div class="nav-links" id="workspace-nav"><a href="#overview">Home</a><a href="#country-explorer">Countries</a><a href="#species-explorer">Species</a><a href="#global-heatmap">Atlas</a><a href="#correlation-explorer">Analysis</a><a href="#literature-explorer">Research</a><a href="#data-library">Resources</a></div>
   </nav>
   <header id="overview" class="hero">
     <div class="hero-inner"><div class="eyebrow">OPEN DATA · ECOLOGY · CONSERVATION</div>
@@ -1057,7 +1070,7 @@
       return [...history].map(([year,values])=>[year,[...values.keys()].filter(id=>!region||rankCountries.get(id)?.region===region).length]).filter(d=>d[1]>0).sort((a,b)=>b[0]-a[0]);
     }
     function initAnalysisCoverage(){
-      const panel=document.createElement("section");panel.className="rank-box";
+      const panel=document.createElement("section");panel.id="analysis-coverage";panel.className="rank-box";
       const title=document.createElement("h2");title.textContent="Analysis data availability";
       const note=document.createElement("p");note.textContent="Check actual reported observations before selecting a year. Missing observations are never replaced with zero.";
       const button=document.createElement("button");button.textContent="Audit all analysis indicators";
@@ -1841,6 +1854,7 @@
 
         svg.call(zoomBehavior);
         initResearchLab();
+        initWorkspaceNavigation();
 
         // Give a clear status instead of silently failing.
         if (mauritiusFeature) {
@@ -2080,6 +2094,35 @@
       notebook.append(area,researchButton("Save notes",()=>{try{localStorage.setItem("gbro-notebook",area.value);msg.textContent="Saved locally.";}catch(e){msg.textContent="Unable to save; export your notes instead.";}}),researchButton("Export notes",()=>downloadResearchFile("research-notebook.md",area.value,"text/markdown")),msg);
       const glossary=researchSection("scientific-glossary","Scientific glossary","Definitions and interpretation guidance.");
       simpleTable(glossary,["Term","Meaning"],[["Endemism","Restriction of a taxon to a defined geographic area."],["Species richness","Number of distinct species in a defined area or sample."],["Occurrence record","Evidence of an organism at a place and time; not a population estimate."],["Pearson correlation","Measure of linear association."],["Spearman correlation","Correlation of ranks; measures monotonic association."],["Missing data","An unavailable observation, not a zero."],["Protected area coverage","Share of a defined area designated as protected; not a measure of management effectiveness."],["Research coverage","Curated entries in this observatory, not all research conducted in a country."]]);
+    }
+
+
+    function initWorkspaceNavigation(){
+      const main=document.getElementById("main-content"),hero=document.getElementById("overview"),overview=main.querySelector(".overview-grid"),intro=main.querySelector(".section-intro");
+      const groups=[
+        {title:"Countries",description:"Explore country profiles and compare national biodiversity.",items:[["country-explorer","Country profiles"],["country-comparison","Country comparison"]]},
+        {title:"Species",description:"Investigate species occurrence records and distributions.",items:[["species-explorer","Species distribution"]]},
+        {title:"Atlas",description:"Explore historical environmental maps and global rankings.",items:[["global-heatmap","Historical atlas"],["global-rankings","Global rankings"]]},
+        {title:"Analysis",description:"Run statistical analyses and inspect source coverage.",items:[["correlation-explorer","Correlation explorer"],["statistical-laboratory","Statistical laboratory"],["correlation-matrix","Multiple regression & matrix"],["analysis-coverage","Data availability"]]},
+        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["research-notebook","Research notebook"]]},
+        {title:"Resources",description:"Explore original data sources and scientific definitions.",items:[["data-library","Data library"],["scientific-glossary","Glossary"]]}
+      ];
+      const heading=document.createElement("div");heading.className="workspace-heading";heading.hidden=true;
+      const h=document.createElement("h1"),p=document.createElement("p"),tabs=document.createElement("nav");tabs.className="workspace-tabs";tabs.setAttribute("aria-label","Section navigation");heading.append(h,p,tabs);main.prepend(heading);
+      const grid=document.createElement("div");grid.className="workspace-grid";overview.after(grid);
+      for(const group of groups){const a=document.createElement("a");a.className="workspace-card";a.href="#"+group.items[0][0];const title=document.createElement("strong"),desc=document.createElement("span");title.textContent=group.title+" →";desc.textContent=group.description;a.append(title,desc);grid.append(a);}
+      const pages=new Map(groups.flatMap(g=>g.items.map(([id,label])=>[id,{group:g,label,node:document.getElementById(id)}])).filter(([,v])=>v.node));
+      function route(){
+        const id=location.hash.slice(1)||"overview",page=pages.get(id),home=!page;
+        hero.hidden=!home;overview.hidden=!home;grid.hidden=!home;heading.hidden=home;
+        if(intro)intro.hidden=true;
+        for(const [key,value] of pages)value.node.hidden=key!==id;
+        for(const a of document.querySelectorAll("#workspace-nav a")){const key=a.hash.slice(1);const active=home?key==="overview":page.group.items.some(([k])=>k===key);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
+        if(page){h.textContent=page.group.title;p.textContent=page.group.description;tabs.replaceChildren();for(const [key,label] of page.group.items){if(!pages.has(key))continue;const a=document.createElement("a");a.href="#"+key;a.textContent=label;if(key===id)a.setAttribute("aria-current","page");tabs.append(a);}}
+        document.title=(page?page.label+" | ":"")+"Global Biodiversity Research Observatory";
+        window.scrollTo(0,0);
+      }
+      window.addEventListener("hashchange",route);route();
     }
 
     let speciesVersion=0;
