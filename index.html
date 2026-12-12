@@ -180,6 +180,27 @@
     #data-note { border-top: 1px solid #e5ebe3; padding-top: 12px; }
     @media (max-width: 760px) { .layout { grid-template-columns: 1fr; } .map-box, .info-box { padding: 16px; } }
 
+   
+    main {max-width:1440px;}
+    .layout {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;}
+    .map-box {position:sticky;top:16px;}
+    .info-box {overflow-wrap:anywhere;}
+    .profile-tools {margin:16px 0;display:grid;gap:10px;}
+    .profile-filter {width:100%;padding:11px 12px;border:1px solid #b9c9be;border-radius:8px;font:inherit;}
+    .profile-nav {display:flex;flex-wrap:wrap;gap:6px;}
+    .profile-nav button {background:#edf3ee;color:#24543e;font-size:13px;padding:8px 11px;border:1px solid #dce3d9;}
+    .profile-nav button[aria-pressed="true"] {background:#183f35;color:white;border-color:#183f35;}
+    .profile-section {border:1px solid #dce3d9;border-radius:10px;margin:12px 0;background:white;}
+    .profile-section > summary {cursor:pointer;padding:13px 14px;font-weight:600;color:#183f35;background:#f5f8f4;border-radius:10px;}
+    .profile-section[open] > summary {border-bottom:1px solid #dce3d9;border-radius:10px 10px 0 0;}
+    .profile-section-body {padding:4px 14px 14px;}
+    .profile-section-body .profile-label {margin-top:16px;}
+    .profile-section-body a {overflow-wrap:anywhere;}
+    .profile-section[hidden], .profile-empty[hidden] {display:none!important;}
+    .profile-empty {padding:12px;background:#f5f8f4;border-radius:8px;}
+    .profile-tools button:focus-visible, summary:focus-visible, .profile-filter:focus-visible {outline:3px solid #81b99a;outline-offset:2px;}
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.map-box{position:static}}
+
   </style>
 </head>
 
@@ -455,6 +476,54 @@
       } catch(e) {status.textContent="Forest data could not be loaded. Use the source link to check availability.";}
     }
 
+    function organizeProfile(details) {
+      const groups = [
+        ["habitat","Habitat & trends",[]],
+        ["species","Species & records",["Top dataset","Biodiversity occurrence records","Species counts by taxon","Marine biodiversity"]],
+        ["conservation","Conservation",["Conservation status","Main biodiversity threats","Conservation efforts"]],
+        ["research","Scientific research",["Peer-reviewed research findings","Research focus"]],
+        ["sources","Sources",["Additional research sources"]]
+      ];
+      const nodes = Array.from(details.children);
+      if (!nodes.length) return;
+      const sections = new Map();
+      for (const [key,label] of groups) {
+        const section=document.createElement("details");section.className="profile-section";
+        const summary=document.createElement("summary");summary.textContent=label;
+        const body=document.createElement("div");body.className="profile-section-body";
+        section.append(summary,body);sections.set(key,{section,body,label});
+      }
+      let key="research";
+      for(const node of nodes){
+        if(node.tagName==="SECTION") key="habitat";
+        else if(node.classList.contains("source-link")) key="sources";
+        else if(node.classList.contains("profile-label")) key=groups.find(g=>g[2].includes(node.textContent))?.[0] || "research";
+        sections.get(key).body.append(node);
+      }
+      const tools=document.createElement("div");tools.className="profile-tools";
+      const input=document.createElement("input");input.type="search";input.className="profile-filter";input.placeholder="Find information in this profile…";input.setAttribute("aria-label","Search within country profile");
+      const nav=document.createElement("nav");nav.className="profile-nav";nav.setAttribute("aria-label","Country profile topics");
+      const empty=document.createElement("p");empty.className="profile-empty";empty.hidden=true;empty.textContent="No matching information in this profile.";
+      let active="all";
+      const available=[...sections].filter(([k,v])=>v.body.children.length);
+      function filter(){
+        const query=input.value.trim().toLowerCase();let count=0;
+        for(const [k,v] of available){
+          const match=(active==="all"||active===k)&&(!query||(v.label+" "+v.body.textContent).toLowerCase().includes(query));
+          v.section.hidden=!match;if(match){count++;if(query||active!=="all")v.section.open=true;}
+        }
+        empty.hidden=count!==0;
+        for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.topic===active));
+      }
+      for(const [k,label] of [["all","All topics"],...available.map(([k,v])=>[k,v.label])]){
+        const b=document.createElement("button");b.type="button";b.dataset.topic=k;b.textContent=label;b.addEventListener("click",()=>{active=k;filter();});nav.append(b);
+      }
+      input.addEventListener("input",filter);
+      tools.append(input,nav);details.append(tools);
+      for(const [k,v] of available){v.section.open=k==="habitat";details.append(v.section);}
+      details.append(empty);filter();
+    }
+
     function showCountry(name) {
       const profile = profiles[name];
 
@@ -637,6 +706,7 @@
         }
       }
 
+      organizeProfile(details);
       document.getElementById("data-note").textContent =
         profile
           ? "This is a preliminary research profile. Add verified statistics after collecting and checking your data."
