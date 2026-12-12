@@ -569,8 +569,28 @@
       const max=rankLoaded.indicator.endsWith(".ZS")?100:(rankRows[0]?.value||1);
       for(const r of rows){const tr=table.insertRow();for(const v of [r.rank,r.name,r.region,r.value.toLocaleString("en-CA",{maximumFractionDigits:2})])tr.insertCell().textContent=v;const td=tr.insertCell(),bar=document.createElement("div"),fill=document.createElement("span");bar.className="rank-bar";bar.setAttribute("aria-hidden","true");fill.style.width=Math.max(0,Math.min(100,r.value/max*100))+"%";bar.append(fill);td.append(bar);}
       wrap.append(table);out.append(wrap);
+      exportResearch(out,"rankings-"+rankLoaded.indicator+"-"+rankLoaded.year,[["Global rank","Country / territory","Region",rankLoaded.indicator,"Year"],...rows.map(r=>[r.rank,r.name,r.region,r.value,rankLoaded.year])],
+        "# Environmental rankings report\n\n## Indicator\n"+rankLoaded.label+" ("+rankLoaded.year+").\n\n## Methods\nDescending global ranks across reporting countries and territories; ties share rank. Missing observations excluded. Region filter: "+(region||"All regions")+". Country search: "+(query||"None")+".\n\n## Results\n"+rows.length+" displayed of "+rankRows.length+" reporting entities.\n"+rows.slice(0,10).map(r=>r.rank+". "+r.name+": "+r.value).join("\n")+"\n\n## Limitations\nThis indicator is not a measure of overall biodiversity or conservation effectiveness. Filtered results retain global ranks.\n\n## Source\nhttps://data.worldbank.org/indicator/"+rankLoaded.indicator);
       const link=document.createElement("a");link.href="https://data.worldbank.org/indicator/"+rankLoaded.indicator;link.textContent="World Bank indicator source and methodology";link.target="_blank";link.rel="noopener noreferrer";out.append(link);
       const note=document.createElement("p");note.className="hint";note.textContent="These are environmental indicator rankings, not rankings of overall biodiversity. Forest area includes natural and planted forests. Protected area coverage does not measure conservation effectiveness. Bars use 100% for percentage indicators or the largest reported value for area.";out.append(note);
+    }
+
+    function downloadResearchFile(filename,content,type){
+      const url=URL.createObjectURL(new Blob([content],{type}));
+      const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }
+    function csvText(rows){
+      return rows.map(row=>row.map(value=>{
+        let v=String(value??"");
+        if(typeof value==="string"&&/^[=+@\-\t\r]/.test(v))v="'"+v;
+        return '"'+v.replace(/"/g,'""')+'"';
+      }).join(",")).join("\r\n");
+    }
+    function exportResearch(out,filename,rows,report){
+      const controls=document.createElement("div");controls.className="compare-controls";controls.style.margin="16px 0";
+      const csv=document.createElement("button");csv.type="button";csv.textContent="Download CSV";csv.addEventListener("click",()=>downloadResearchFile(filename+".csv",csvText(rows),"text/csv;charset=utf-8"));
+      const text=document.createElement("button");text.type="button";text.textContent="Download research report";text.addEventListener("click",()=>downloadResearchFile(filename+".md",report+"\n\nGenerated: "+new Date().toISOString()+"\n\nGlobal Biodiversity Research Observatory — exploratory output; not peer reviewed.\n","text/markdown;charset=utf-8"));
+      controls.append(csv,text);out.append(controls);
     }
 
     const corrIndicators={
@@ -638,6 +658,8 @@
         const details=document.createElement("details"),summary=document.createElement("summary");summary.textContent="View matched data ("+rows.length+")";details.append(summary);
         const wrap=document.createElement("div");wrap.className="compare-scroll";const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of ["Country / territory",corrIndicators[xc],corrIndicators[yc]]){const th=document.createElement("th");th.scope="col";th.textContent=label;head.append(th);}
         for(const d of [...rows].sort((a,b)=>a.name.localeCompare(b.name))){const tr=table.insertRow();for(const v of [d.name,fmt(d.x),fmt(d.y)])tr.insertCell().textContent=v;}wrap.append(table);details.append(wrap);out.append(details);
+        exportResearch(out,"correlation-"+xc+"-"+yc+"-"+year,[["Country / territory",xc,yc,"Year"],...rows.map(d=>[d.name,d.x,d.y,year])],
+          "# Exploratory correlation report\n\n## Research question\nHow are "+corrIndicators[xc]+" and "+corrIndicators[yc]+" associated?\n\n## Methods\nWorld Bank observations matched by country ISO3 code and reporting year "+year+". Region: "+(region||"All regions")+". Complete paired observations only; unweighted Pearson correlation and simple least-squares regression with intercept.\n\n## Results\nMatched observations: "+rows.length+"; excluded for missing paired data: "+(eligible.length-rows.length)+". Pearson r: "+(r===null?"undefined":r.toFixed(6))+". R²: "+(r===null?"undefined":(r*r).toFixed(6))+".\n\n## Limitations\nCorrelation is not causation. Outliers, confounding, missing data and country-level aggregation may affect results. No significance test was performed.\n\n## Sources\nhttps://data.worldbank.org/indicator/"+xc+"\nhttps://data.worldbank.org/indicator/"+yc+"\n\nThe companion CSV contains the matched observations at original numeric precision.");
         for(const code of [xc,yc]){const link=document.createElement("a");link.href="https://data.worldbank.org/indicator/"+code;link.textContent="World Bank: "+corrIndicators[code];link.target="_blank";link.rel="noopener noreferrer";link.style.display="block";out.append(link);}
       }catch(e){if(version===corrVersion)status.textContent="Could not retrieve paired data. Try another year or indicator.";}
     }
@@ -699,6 +721,9 @@
         chart.append(svg.node());out.append(chart);
       }
       const note=document.createElement("p");note.className="hint";note.textContent="Forest cover includes planted and natural forests, not just primary forest. Study counts refer only to this website, not total national research. Reported species counts may use different definitions and dates; they are not standardized rankings. Missing values are not zero.";out.append(note);
+      const exportYears=[...new Set(rows.flat().map(d=>d.year))].sort((a,b)=>a-b);
+      exportResearch(out,"forest-comparison-"+names.join("-").replace(/[^a-zA-Z0-9-]/g,"_"),[["Year",...names.map(n=>n+" forest area (%)")],...exportYears.map(y=>[y,...maps.map(m=>m.get(y)??"")])],
+        "# Country forest comparison report\n\n## Countries\n"+names.join(" and ")+"\n\n## Methods\nWorld Bank / FAO annual forest area as percentage of land. Changes calculated only between shared reporting years.\n\n## Results\n"+(common.length?"Shared period: "+first+"–"+last+". Latest shared values: "+names.map((n,i)=>n+": "+maps[i].get(last).toFixed(2)+"%").join("; ")+". "+(common.length>1?"Change: "+names.map((n,i)=>n+": "+(maps[i].get(last)-maps[i].get(first)).toFixed(2)+" percentage points").join("; "):""):"No shared reporting years.")+"\n\n## Limitations\nForest cover includes planted and natural forest, not just primary forest. Blank CSV cells represent missing data.\n\n## Source\nhttps://data.worldbank.org/indicator/AG.LND.FRST.ZS");
       for(const name of names){const link=document.createElement("a");link.href="https://data.worldbank.org/indicator/AG.LND.FRST.ZS?locations="+forestCodes.get(name);link.target="_blank";link.rel="noopener noreferrer";link.textContent="World Bank / FAO: "+name;link.style.display="block";out.append(link);}
     }
 
