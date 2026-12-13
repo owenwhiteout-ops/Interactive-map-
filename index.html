@@ -385,6 +385,24 @@
       <p><a href="https://openalex.org/" target="_blank" rel="noopener">OpenAlex</a> — scholarly literature metadata</p>
     </section>
     <section class="rank-box" id="literature-explorer"><h2>Scientific literature explorer</h2><p>Discover journal articles by topic and country keyword. Search results are candidates, not screened evidence.</p><div class="compare-controls"><label>Country <select id="litCountry"></select></label><label>Topic <input id="litTopic" value="biodiversity conservation"></label><label>From year <input id="litYear" type="number" min="1900" max="2100" value="2000"></label><button id="litRun">Search literature</button></div><p id="litStatus" role="status"></p><div id="litResults"></div></section>
+    <section class="rank-box" id="conservation-evidence">
+      <h2>Conservation intervention evidence atlas</h2>
+      <p class="hint">Curated primary-study case records, not a systematic review. Observed changes are not necessarily causal effects; outcomes across studies may not be comparable.</p>
+      <div id="conservation-evidence-records">
+        <article class="workspace-card" id="evidence-us-anacapa-2005">
+          <h3>United States · Anacapa Island — invasive rat eradication</h3>
+          <dl>
+            <dt>Intervention</dt><dd>Removal of introduced black rats (<i>Rattus rattus</i>).</dd>
+            <dt>Taxa</dt><dd>Murrelets identified as <i>Synthliboramphus hypoleucus</i> in the original publication (historical taxonomy).</dd>
+            <dt>Study design and dates</dt><dd>Before–after nest monitoring in sea caves; baseline 2000–2002, follow-up 2003–2005; eradication staged in 2001–2002.</dd>
+            <dt>Measured outcomes</dt><dd>Hatching success rose from 42% to 80% (+38 percentage points); nest occupancy rose from 36% to 51%; nesting attempts rose 42% relative to baseline.</dd>
+            <dt>Uncertainty and inference</dt><dd>Uncontrolled before–after comparison at one island; changes are consistent with reduced predation but do not isolate the intervention from other temporal influences. Short follow-up does not establish long-term population recovery.</dd>
+            <dt>Original source</dt><dd>Whitworth et al. (2005), Marine Ornithology 33:131–137. <a href="https://doi.org/10.5038/2074-1235.33.2.659" target="_blank" rel="noopener">Original study</a>.</dd>
+            <dt>Documented trade-offs</dt><dd>Separate implementation study reported non-target bird mortality and a temporary decline of native deer mice. <a href="https://doi.org/10.1017/S003060530999024X" target="_blank" rel="noopener">Howald et al. (2010)</a>.</dd>
+          </dl>
+        </article>
+      </div>
+    </section>
     <section class="rank-box" id="research-coverage"><h2>Curated research coverage</h2><p>Coverage of this observatory's manually curated studies, not global research output.</p><div class="compare-controls"><label>Filter countries <input id="coverageFilter" type="search"></label><label><input id="coverageGaps" type="checkbox"> Only countries without curated studies</label></div><div id="coverageResults"></div></section>
     <p class="hint">
       Geographic boundaries: Natural Earth data distributed through World Atlas.
@@ -2274,7 +2292,7 @@
         {title:"Species",description:"Investigate species occurrence records and distributions.",items:[["species-explorer","Species distribution"]]},
         {title:"Atlas",description:"Explore historical environmental maps and global rankings.",items:[["global-heatmap","Historical atlas"],["global-rankings","Global rankings"]]},
         {title:"Analysis",description:"Run statistical analyses and inspect source coverage.",items:[["correlation-explorer","Correlation explorer"],["statistical-laboratory","Statistical laboratory"],["correlation-matrix","Multiple regression & matrix"],["analysis-coverage","Data availability"]]},
-        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["evidence-comparison","Contradiction Tracker"],["biodiversity-time-machine","Biodiversity Time Machine"],["research-notebook","Research notebook"]]},
+        {title:"Research",description:"Discover scientific literature and investigate documentation gaps.",items:[["literature-explorer","Literature explorer"],["research-coverage","Curated coverage"],["conservation-evidence","Conservation evidence atlas"],["research-gap-index","Research Gap Index"],["blind-spot-detector","Blind Spot Detector"],["ecological-twins","Ecological Twin Finder"],["evidence-comparison","Contradiction Tracker"],["biodiversity-time-machine","Biodiversity Time Machine"],["research-notebook","Research notebook"]]},
         {title:"Resources",description:"Explore original data sources and scientific definitions.",items:[["data-library","Data library"],["scientific-glossary","Glossary"]]}
       ];
       const heading=document.createElement("div");heading.className="workspace-heading";heading.hidden=true;
