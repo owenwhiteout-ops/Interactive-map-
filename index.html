@@ -2444,7 +2444,7 @@
         if(!match.usageKey||match.rank!=="SPECIES"||match.matchType!=="EXACT"){status.textContent="No exact species match. Try a scientific binomial.";return;}
         const key=match.acceptedUsageKey||match.usageKey;
         const params=new URLSearchParams({taxonKey:key,limit:"0",occurrenceStatus:"PRESENT",facetLimit:"300"});params.append("facet","country");params.append("facet","year");
-        const response=await fetch("https://api.gbif.org/v1/occurrence/search?"+params);
+        const response=await fetch("https://api.gbif.org/v1/occurrence/search?"+params,{signal:AbortSignal.timeout(25000)});
         if(!response.ok)throw Error("Occurrence request failed");
         const data=await response.json();if(version!==speciesVersion)return;
         if(typeof data.count!=="number"||!Number.isFinite(data.count))throw Error("Invalid occurrence count");
@@ -2472,7 +2472,10 @@
           }catch(e){if(version===speciesVersion&&info.textContent.startsWith("Retrieving"))info.textContent="Population data unavailable. Consult the linked World Bank source; GBIF records are not a substitute.";}})();
         }
         const taxonomy=document.createElement("p");taxonomy.textContent=[match.kingdom,match.phylum,match.class,match.order,match.family,match.genus].filter(Boolean).join(" › ");out.append(taxonomy);
-        const facets=field=>(data.facets||[]).find(f=>f.field.toUpperCase()===field)?.counts||[];
+        const facets=field=>{
+          const counts=Array.isArray(data.facets)?data.facets.find(f=>typeof f?.field==="string"&&f.field.toUpperCase()===field)?.counts:null;
+          return Array.isArray(counts)?counts.filter(d=>typeof d?.name==="string"&&Number.isSafeInteger(d.count)&&d.count>0):[];
+        };
         const countryRows=facets("COUNTRY"),yearRows=facets("YEAR").filter(d=>/^\d{4}$/.test(d.name)).sort((a,b)=>Number(a.name)-Number(b.name));
         const byCode=new Map(countryRows.map(d=>[d.name,d.count]));
         if(typeof countries!=="undefined"&&countries.length){
@@ -2486,13 +2489,14 @@
         const note=document.createElement("p");note.className="hint";note.textContent="Country-level shading uses logarithmic record counts, not abundance or native range. Records may include historical, captive or introduced occurrences; missing countries do not establish absence. Facets omit records without country/year and may be truncated. Exact coordinates are not displayed.";out.append(note);
         for(const [label,items] of [["Country records",countryRows],["Annual records",yearRows]]){
           const section=document.createElement("details");const title=document.createElement("summary");title.textContent=label+" ("+items.length+")";section.append(title);
+          if(!items.length){const empty=document.createElement("p");empty.textContent="No usable facet buckets returned; this does not establish absence.";section.append(empty);out.append(section);continue;}
           const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const v of [label,"Presence records"]){const th=document.createElement("th");th.textContent=v;head.append(th);}
           for(const d of items){const row=table.insertRow();row.insertCell().textContent=d.name;row.insertCell().textContent=d.count.toLocaleString();}section.append(table);out.append(section);
         }
         if(yearRows.length){const chart=document.createElement("div");chart.className="corr-chart";const svg=d3.create("svg").attr("viewBox","0 0 720 250").attr("role","img").attr("aria-label","Annual indexed presence records");const x=d3.scaleBand().domain(yearRows.map(d=>d.name)).range([60,705]).padding(.15),y=d3.scaleLinear().domain([0,d3.max(yearRows,d=>d.count)||1]).nice().range([210,12]);svg.append("g").attr("transform","translate(60,0)").call(d3.axisLeft(y).ticks(5));svg.append("g").attr("transform","translate(0,210)").call(d3.axisBottom(x).tickValues(x.domain().filter((d,i)=>i%Math.max(1,Math.ceil(yearRows.length/8))===0)));svg.selectAll("rect").data(yearRows).join("rect").attr("x",d=>x(d.name)).attr("y",d=>y(d.count)).attr("width",x.bandwidth()).attr("height",d=>210-y(d.count)).attr("fill","#347a59").append("title").text(d=>d.name+": "+d.count);chart.append(svg.node());out.append(chart);}
         const link=document.createElement("a");link.href="https://www.gbif.org/species/"+key;link.target="_blank";link.rel="noopener noreferrer";link.textContent="GBIF species profile and original records";out.append(link);
         exportResearch(out,"gbif-species-"+key,[["Taxon key","Facet","Value","Record count"],...countryRows.map(d=>[key,"country",d.name,d.count]),...yearRows.map(d=>[key,"year",d.name,d.count])],"# GBIF occurrence summary\n\nTaxon: "+match.scientificName+" ("+key+")\n\nIndexed presence records: "+data.count+"\n\nCountry and year facets, limited to returned buckets. Not population estimates or a complete occurrence download. For research citation and record-level downloads use GBIF.\n\nhttps://www.gbif.org/species/"+key);
-      }catch(e){if(version===speciesVersion)status.textContent="GBIF data could not be loaded. Check the scientific name or try again later.";}
+      }catch(e){if(version===speciesVersion){out.replaceChildren();status.textContent="GBIF data could not be loaded. Check the scientific name or try again later.";}}
     }
     document.getElementById("speciesRun").addEventListener("click",exploreSpecies);
     document.getElementById("speciesQuery").addEventListener("keydown",e=>{if(e.key==="Enter")exploreSpecies();});
