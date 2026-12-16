@@ -2554,27 +2554,29 @@
       let busy=false,history=[];
       function openContext(label,data){
         if(busy){if(!panel.open)panel.showModal();return;}
-        ctx.value=(label+"\n"+data).slice(0,4200);history=[];answer.replaceChildren();question.value="";
+        const evidence=label+"\n"+data;
+        ctx.value=evidence.length>4200?evidence.slice(0,4140)+"\n[Evidence truncated; consult the original research view.]":evidence;history=[];answer.replaceChildren();question.value="";
+        status.textContent=evidence.length>4200?"Selected evidence was truncated.":"Ready to ask a question.";
         if(!panel.open)panel.showModal();
       }
       function addMessage(role,value){const p=document.createElement("p"),b=document.createElement("strong");b.textContent=role+": ";p.append(b,document.createTextNode(value));answer.append(p);}
       ask.addEventListener("click",async()=>{
         const q=question.value.trim();if(busy||!q)return;
-        busy=true;ask.disabled=true;question.value="";addMessage("You",q);
+        busy=true;ask.disabled=true;question.disabled=true;question.value="";addMessage("You",q);
         status.textContent="Contacting Gemini…";
         try{
           const context=(ctx.value+"\n\nPrevious conversation (unverified):\n"+history.map(m=>m.role+": "+m.content).join("\n")).slice(0,8000);
           const response=await fetch("https://biodiversity-ai.owenwhiteout.workers.dev/",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,context}),signal:AbortSignal.timeout(45000)});
-          const data=await response.json();
-          if(!response.ok)throw Error((data.error||"Backend error")+" (HTTP "+response.status+(data.upstreamStatus?", Gemini "+data.upstreamStatus:"")+")");
-          if(typeof data.answer!=="string"||!data.answer.trim())throw Error("No answer returned");
+          let data;try{data=await response.json();}catch{throw Error("Backend returned an unreadable response (HTTP "+response.status+")");}
+          if(!response.ok)throw Error((data?.error||"Backend error")+" (HTTP "+response.status+(data?.upstreamStatus?", Gemini "+data.upstreamStatus:"")+")");
+          if(typeof data?.answer!=="string"||!data.answer.trim())throw Error("No answer returned");
           addMessage("AI (unverified)",data.answer);history=[{role:"user",content:q},{role:"assistant",content:data.answer.slice(0,1200)}];
           status.textContent="Ready · Gemini";
         }catch(e){status.textContent="AI request failed: "+e.message;question.value=q;}
-        finally{busy=false;ask.disabled=false;}
+        finally{busy=false;ask.disabled=false;question.disabled=false;}
       });
       $("ai-close").onclick=()=>panel.close();$("ai-clear").onclick=()=>{if(!busy){history=[];answer.replaceChildren();}};
-      for(const q of ["Explain this data","What are its limitations?","Suggest a research question","Does this show causation?"]){const b=document.createElement("button");b.type="button";b.textContent=q;b.onclick=()=>{question.value=q;question.focus();};$("ai-suggestions").append(b);}
+      for(const q of ["Explain this data","What are its limitations?","Suggest a research question","Does this show causation?"]){const b=document.createElement("button");b.type="button";b.textContent=q;b.onclick=()=>{if(!busy){question.value=q;question.focus();}};$("ai-suggestions").append(b);}
       function evidenceText(node){
         const clone=node.cloneNode(true);clone.querySelectorAll("button,input,select,textarea,svg,script,style,[hidden]").forEach(n=>n.remove());
         return clone.textContent.replace(/\s+/g," ").trim();
