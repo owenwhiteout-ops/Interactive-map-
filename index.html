@@ -1564,21 +1564,28 @@
       const heading=document.createElement("h3");heading.className="profile-label";heading.textContent="Research publication activity";
       const panel=document.createElement("div"),button=document.createElement("button"),out=document.createElement("div");button.type="button";button.textContent="Load biodiversity publication statistics";panel.append(button,out);details.append(heading,panel);
       button.addEventListener("click",async()=>{
-        button.disabled=true;out.textContent="Searching OpenAlex…";
+        button.disabled=true;out.setAttribute("aria-live","polite");out.textContent="Searching OpenAlex…";
         try{
           const end=new Date().getUTCFullYear()-1,start=end-19;
           const filter="authorships.institutions.country_code:"+code+",from_publication_date:"+start+"-01-01,to_publication_date:"+end+"-12-31,type:article";
           const params=new URLSearchParams({search:"biodiversity",filter,group_by:"publication_year",per_page:"100"});
-          const response=await fetch("https://api.openalex.org/works?"+params);if(!response.ok)throw Error("HTTP "+response.status);
+          const response=await fetch("https://api.openalex.org/works?"+params,{signal:AbortSignal.timeout(25000)});if(!response.ok)throw Error("HTTP "+response.status);
           const data=await response.json();if(!Array.isArray(data.group_by))throw Error("Invalid response");
-          const rows=data.group_by.filter(d=>/^\d{4}$/.test(d.key)).sort((a,b)=>Number(a.key)-Number(b.key));
-          out.replaceChildren();const total=document.createElement("p");total.textContent=rows.reduce((n,d)=>n+d.count,0).toLocaleString()+" matching indexed articles in returned year groups ("+start+"–"+end+")";out.append(total);
+          const validateGroups=(groups,start,end)=>{
+            const seen=new Set();
+            return groups.map(d=>{
+              if(!d||!/^\d{4}$/.test(String(d.key))||Number(d.key)<start||Number(d.key)>end||!Number.isSafeInteger(d.count)||d.count<0||seen.has(String(d.key)))throw Error("Invalid publication year group");
+              seen.add(String(d.key));return {key:String(d.key),count:d.count};
+            }).sort((a,b)=>Number(a.key)-Number(b.key));
+          };
+          const rows=validateGroups(data.group_by,start,end);
+          out.replaceChildren();const total=document.createElement("p");total.textContent=rows.length===0?"No matching year groups returned; this does not establish an absence of research.":rows.reduce((n,d)=>n+d.count,0).toLocaleString()+" matching indexed articles in returned year groups ("+start+"–"+end+")";out.append(total);
           const table=document.createElement("table");table.className="compare-table";const head=table.insertRow();for(const label of ["Publication year","Matching articles"]){const th=document.createElement("th");th.textContent=label;head.append(th);}
           for(const d of rows){const row=table.insertRow();row.insertCell().textContent=d.key;row.insertCell().textContent=d.count.toLocaleString();}out.append(table);
           const note=document.createElement("p");note.className="hint";note.textContent="Keyword search: biodiversity; article type; at least one author affiliated with an institution in this country. This measures indexed affiliation-based research activity, not research conducted within the country. International collaborations can count in multiple countries. Missing year groups are not imputed.";out.append(note);
           const a=document.createElement("a");a.href="https://api.openalex.org/works?"+params;a.textContent="OpenAlex source query";a.target="_blank";a.rel="noopener noreferrer";out.append(a);
           exportResearch(out,"biodiversity-publications-"+code,[["Country","Publication year","Matching articles"],...rows.map(d=>[name,d.key,d.count])],"# "+name+" — biodiversity publication activity\n\nKeyword-based affiliation counts, not study locations.\n\nSource: "+a.href);
-        }catch(e){out.textContent="OpenAlex statistics unavailable (network or API limits). Try again later.";button.disabled=false;}
+        }catch(e){out.textContent="OpenAlex statistics unavailable (network, API limits or invalid response). Try again later.";button.disabled=false;}
       });
     }
     const geographyByCode=new Map();
