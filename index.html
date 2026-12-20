@@ -1650,13 +1650,13 @@
     }
     function addMarineRecords(name,details){
       const code=forestCodes.get(name);if(!code)return;const panel=profilePanel(details,"Marine occurrence records");
-      const button=document.createElement("button"),out=document.createElement("div");button.type="button";button.textContent="Load OBIS marine records";panel.append(button,out);
+      const button=document.createElement("button"),out=document.createElement("div");out.setAttribute("role","status");out.setAttribute("aria-live","polite");button.type="button";button.textContent="Load OBIS marine records";panel.append(button,out);
       button.addEventListener("click",async()=>{
         button.disabled=true;out.textContent="Querying OBIS…";
-        try{const url="https://api.obis.org/v3/occurrence?country="+encodeURIComponent(code)+"&size=0";const response=await fetch(url);if(!response.ok)throw Error("HTTP");const data=await response.json();if(!Number.isFinite(data.total))throw Error("Unexpected response");out.replaceChildren();simpleTable(out,["Metric","Value"],[["Indexed occurrence records",data.total.toLocaleString()]]);
-        const p=document.createElement("p");p.className="hint";p.textContent="OBIS country-filtered records, not a count of species or individuals; country assignment may omit offshore records. Not an exclusive economic zone inventory.";out.append(p);const a=document.createElement("a");a.href=url;a.textContent="Original OBIS API query";a.target="_blank";a.rel="noopener noreferrer";out.append(a);
+        try{const url="https://api.obis.org/v3/occurrence?country="+encodeURIComponent(code)+"&size=0";const response=await fetch(url,{signal:AbortSignal.timeout(25000)});if(!response.ok)throw Error("HTTP");const data=await response.json();if(!Number.isSafeInteger(data?.total)||data.total<0)throw Error("Unexpected response");out.replaceChildren();simpleTable(out,["Metric","Value"],[["Indexed occurrence records",data.total.toLocaleString()]]);
+        const p=document.createElement("p");p.className="hint";p.textContent="OBIS country-filtered records, not a count of species or individuals; country assignment may omit offshore records. Not an exclusive economic zone inventory. Zero matching records does not establish absence of marine life.";out.append(p);const a=document.createElement("a");a.href=url;a.textContent="Original OBIS API query";a.target="_blank";a.rel="noopener noreferrer";out.append(a);
         exportResearch(out,"obis-"+code,[["Country","Indexed occurrence records"],[name,data.total]],"# "+name+" — OBIS records\n\nSource: "+url);
-        }catch(e){out.textContent="OBIS data unavailable or country filter unsupported.";button.disabled=false;}
+        }catch(e){out.textContent="OBIS data unavailable, invalid, or request timed out. Try again later.";button.disabled=false;}
       });
     }
     function initLiterature(){
